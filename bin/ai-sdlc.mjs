@@ -19,7 +19,6 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -60,14 +59,15 @@ async function teamDirOf(positional) {
 
 // Astro renders this package's components, with the team folder injected by
 // environment — the content root is a variable, not the cwd (D-CLI-2).
-function astro(args, teamDir, extraEnv = {}, root = PKG_ROOT) {
+function astro(args, teamDir, { root = PKG_ROOT, cwd } = {}) {
   return new Promise((done, fail) => {
     const child = spawn(
       process.execPath,
       [join(PKG_ROOT, 'node_modules', 'astro', 'astro.js'), ...args, '--root', root],
       {
+        cwd,
         stdio: 'inherit',
-        env: { ...process.env, AISDLC_TEAM_DIR: teamDir, ...extraEnv },
+        env: { ...process.env, AISDLC_TEAM_DIR: teamDir },
       }
     );
     child.on('error', fail);
@@ -133,13 +133,19 @@ async function cmdStatus(positionals) {
 // other's team on sync, and both pages end up rendering whichever folder synced
 // last. Each team therefore gets a root of its own: an empty directory with a
 // config that points `srcDir` back here, which is all a root has to be.
+// Inside the package, not the temp dir: a root elsewhere on disk has no
+// `node_modules` above it, and Vite resolves the package's own dependencies by
+// walking up from the root.
+const ROOTS = join(PKG_ROOT, '.aisdlc-roots');
+
 async function serveRoot(teamDir) {
   const key = createHash('sha1').update(teamDir).digest('hex').slice(0, 8);
-  // Inside the package, not the temp dir: a root elsewhere on disk has no
-  // `node_modules` above it, and Vite resolves the package's own dependencies by
-  // walking up from the root.
-  const dir = join(PKG_ROOT, '.aisdlc-roots', `${basename(teamDir)}-${key}`);
+  const dir = join(ROOTS, `${basename(teamDir)}-${key}`);
   await mkdir(dir, { recursive: true });
+  return ownRoot(dir);
+}
+
+async function ownRoot(dir) {
   // Same 8.3 short-name trap as the team folder: the watcher asserts on a path
   // that does not match the directory it registered, and `%TEMP%` is where
   // Windows still hands out `NIKIFO~1`.
@@ -162,19 +168,22 @@ async function cmdServe(positionals, values) {
   const args = ['dev'];
   if (values.port) args.push('--port', String(values.port));
   if (values.host) args.push('--host');
-  await astro(args, teamDir, {}, await serveRoot(teamDir));
+  await astro(args, teamDir, { root: await serveRoot(teamDir) });
 }
 
 async function cmdExport(positionals, values) {
   const teamDir = await teamDirOf(positionals[0]);
   const out = resolve(values.out ?? `./${basename(teamDir)}.html`);
 
-  // Build into a temp dir and remove it, so no dist/ is left behind and a
-  // read-only package dir still works.
-  const work = await mkdtemp(join(tmpdir(), 'ai-sdlc-'));
+  // A static build writes its prerender bundle into `outDir` only when that sits
+  // under the cwd, and into `<cwd>/.astro` otherwise — so the build runs from its
+  // own root, or the bundle lands in the caller's folder.
+  const exports = join(ROOTS, 'exports');
+  await mkdir(exports, { recursive: true });
+  const work = await ownRoot(await mkdtemp(join(exports, 'export-')));
   const dist = join(work, 'dist');
   try {
-    await astro(['build', '--outDir', dist], teamDir, { AISDLC_CACHE_DIR: join(work, 'cache') });
+    await astro(['build'], teamDir, { root: work, cwd: work });
     const { inlineExport } = await import('./inline.mjs');
     const html = await inlineExport(dist);
     await mkdir(dirname(out), { recursive: true });
