@@ -20,7 +20,9 @@ export const ANCHOR_KINDS = [
 /** Ids are kebab-case. The source of the rule `schema.ts` enforces on the YAML. */
 export const ID_PATTERN = '[a-z0-9][a-z0-9-]*';
 
-const ANCHOR = new RegExp(`^(team|(${ANCHOR_KINDS.join('|')}):${ID_PATTERN})$`);
+export const ANCHOR_PATTERN = `^(team|(${ANCHOR_KINDS.join('|')}):${ID_PATTERN})$`;
+
+const ANCHOR = new RegExp(ANCHOR_PATTERN);
 
 export const isAnchor = (s: unknown): s is string => typeof s === 'string' && ANCHOR.test(s);
 
@@ -55,7 +57,18 @@ export const toContext = (v: unknown): string[] =>
 export const crumbOf = (anchor: string) =>
   anchor === 'team' ? 'document' : anchor.slice(anchor.indexOf(':') + 1);
 
+/** A drawer key as an anchor. A bare key is an activity id; a `__` key is a drawer panel, which names no node. */
+export const keyToAnchor = (key: string | null | undefined) =>
+  !key || key.startsWith('__') ? null : key.includes(':') ? key : `activity:${key}`;
+
 export const chainText = (anchors: string[]) => anchors.map(crumbOf).join(' → ');
+
+/** The catalog key in the team document, and the anchor kind of the entries it lists. */
+export const SHELF_KIND = { roles: 'role', artifacts: 'artifact', harnesses: 'harness', events: 'event', tools: 'tool' } as const;
+
+/** What a list says about a note before its sentence: that it waits for an answer, and who wrote it. */
+export const noteTag = (a: { status?: string; by?: string }) =>
+  [a.status && a.status !== 'open' ? a.status : null, a.by ? `by ${a.by}` : null].filter(Boolean).join(', ');
 
 /** Where the layer writes. Minted by the browser, matched by the dev middleware. */
 export const ANNOTATIONS_ROUTE = '__annotations';

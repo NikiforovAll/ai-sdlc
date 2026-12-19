@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # sdlc-annotate
 
-A reader disagreed with the document and said so on the page. Their notes are waiting in `<team-dir>/annotations/`, one file each. You are the other end of that: read the **inbox** and **drain** it into the YAML.
+A reader disagreed with the document and said so on the page. Their notes are waiting in the YAML itself, each in the `annotations:` list of the node it is about. You are the other end of that: read the **inbox** and **drain** it into the YAML.
 
 The inbox is not an archive. A note exists to be consumed — folded into the document, then deleted — because the YAML is the record and a note whose change is already made is noise that buries the open ones. A run that ends with the inbox as full as it started has done nothing, whatever else it produced.
 
@@ -15,9 +15,12 @@ One rule holds the whole run together: **resolve only what you landed.** A note 
 ## Before the first note
 
 1. **Know which folder you are draining.** It is the argument, or ask. Nothing here sniffs the cwd.
-2. **Read the inbox whole**: `ai-sdlc annotations <dir> --json`. Read all of it before editing anything — two notes on the same activity are usually one change, and applying them one at a time writes the second over the first.
-3. **Report the `problems` array and move on.** Those are files under `annotations/` that could not be read as notes. They are not yours to repair — a hand-edited file with a broken anchor belongs to whoever edited it — but a silent skip loses somebody's sentence.
-4. **Read the `sdlc-ontology` skill**, and its `references/ontology-cheatsheet.md`. Every edit you are about to make is schema-shaped, and the cheatsheet is the reference you consult all run.
+2. **Read the inbox whole**: `ai-sdlc annotations <dir> --json`. When the coach names a subset, add `--process <id>` for the notes stored in that process, or `--since <date>` for the notes written on or after that date. Each entry carries `process`; it is absent on a note that sits on the team or on a shared entry itself. Triage those as their own group, because a change to a shared entry reaches every process that uses it. Read all of it before editing anything — two notes on the same activity are usually one change, and applying them one at a time writes the second over the first.
+3. **Report the `problems` array.** Those are `annotations:` entries that could not be read as notes. Leave the sentence as it is: a hand-edited entry belongs to whoever edited it, and a silent skip loses it. Repair the shape only when `ai-sdlc check <dir>` fails on the entry and so blocks every other note, and say in the report what you changed.
+4. **Know the entry in the YAML.** `{ id, created, text, about?, by?, status? }`. The JSON key `note` is the YAML key `text`. Each JSON entry also carries `file`, `line` and `host`, the node the entry sits on. `about` names a shared entry when the note is about one use of it. `status: question` marks a note that waits for a person.
+5. **Keep every `annotations:` list on its node while you edit.** When you rewrite, move or rename a node, carry its list along. Before you delete or replace a node, run `ai-sdlc show <dir> <anchor>` and hand back every note it lists. A node you create starts with no list: a note id is unique in the folder, and `check` fails on a copy. Remove an entry only with `ai-sdlc annotations <dir> --resolve <id>`.
+6. **Count the notes**: the `annotations` row of `ai-sdlc status <dir>`. At the end of the run that count is the first count minus the notes you resolved.
+7. **Read the `sdlc-ontology` skill**, and its `references/ontology-cheatsheet.md`. Every edit you are about to make is schema-shaped, and the cheatsheet is the reference you consult all run.
 
 Done when you can name every open note, its anchor, and the file the anchor lives in.
 
@@ -43,11 +46,27 @@ That distinction is the whole reason the chain exists, and it decides most notes
 
 When the prose and the chain disagree about which of the two it is, the prose wins — the chain records the click, the sentence records the intent.
 
+## Triage, then ask once
+
+Edit nothing yet. Put every note in one pile and show the coach the whole plan as one table: id, anchor, pile, and the edit or the question.
+
+| Pile | The note | The plan row says |
+| --- | --- | --- |
+| `land` | states the change, and the document has a field for it | the file and the field you will write |
+| `decide` | one answer from the coach would settle it | the question, and the readings to choose between |
+| `hand back` | needs the team, or names a node that is gone | who can settle it |
+
+Notes on the same node share a row, because they are usually one change.
+
+Then ask every `decide` question in a single round, with AskUserQuestion when you have it. An answered note moves to `land`. An unanswered one moves to `hand back`, and you can leave it as a question note (see *Two ways to ask*). The coach's answer settles a choice between readings the note already allows. A fact the note does not contain still has to come from the team.
+
+Done when every note has a pile, the coach has seen the table, and no `decide` row is left.
+
 ## The loop
 
-One note at a time: **locate → decide → edit → verify → resolve.**
+One `land` note at a time: **locate → decide → edit → verify → resolve.**
 
-**Locate.** Grep the anchor's id in the team folder. An id that resolves to nothing is a note about a node that has already been renamed or deleted; hand it back rather than guessing which one replaced it.
+**Locate.** Run `ai-sdlc show <dir> <anchor> --json`, with `--in <the last step of the context>` when the note has one. It returns the file, the line, the node, and for a catalog entry every activity that uses it. An error means the node was renamed or deleted, or the chain no longer holds. Hand that note back rather than guessing which node replaced it.
 
 **Decide what kind of change the sentence is.** Most notes are one of three, and they land in different places:
 
@@ -71,10 +90,21 @@ Done when every note in the inbox has been either resolved or explicitly handed 
 
 Leave the note open, and say why in the report, when:
 
-- the change needs a decision only the team can make — open versus unclaimed, whether a tool is a fill or a recommendation, which of two contradictory notes on the same node is right;
+- the change needs a decision the coach did not settle in triage — open versus unclaimed, whether a tool is a fill or a recommendation, which of two contradictory notes on the same node is right;
 - the anchor names a node that no longer exists;
 - the note is a question rather than a correction, or it disputes something the document says deliberately;
 - landing it would mean inventing a fact the note does not contain — a role's name, an artifact nobody mentioned, a `why:` in your own voice.
+
+### Two ways to ask
+
+Both are allowed. The default order is the chat first, then a note for what the chat did not settle.
+
+- **In the chat**, during triage, while the coach is there. This is the `decide` round. The answer moves the note to `land` in the same pass.
+- **As a question note** on the node, for a question nobody answered, so it outlives the session: `ai-sdlc annotate <dir> <anchor> "<question>" [--in <anchor>] --by agent --status question`. Write one question per note, and name the note id it is about. The reader's note stays open beside it.
+
+The person answers a question note on the page: open the node in annotate mode and add a note with `+ NEW NOTE`, or rewrite the question's text into the answer.
+
+On the next pass, a note with `by: agent` and `status: question` is yours, not a correction to land. Read the node's other notes and the question's own text for the answer. With an answer: land the change, then resolve the question note, the answer note and the note that raised it. With no answer: leave all of them, and list the question under **Handed back** again.
 
 A handed-back note is not a failure of the run. It is the run doing the one thing an inbox is for: surfacing what needs a person.
 
@@ -87,4 +117,4 @@ Report, in this order:
 3. **Unreadable** — the `problems` entries, verbatim.
 4. **The state of the document** — the `ai-sdlc status <dir>` counts after the last edit.
 
-Then say plainly that the edits are uncommitted and the resolved note files are deleted in the working tree, so one commit carries both halves: the change and the disappearance of the note that asked for it.
+Then say plainly that the edits are uncommitted and each resolved note is gone from its `annotations:` list, so one commit carries both halves: the change and the disappearance of the note that asked for it.

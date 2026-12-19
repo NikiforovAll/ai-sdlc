@@ -2,7 +2,7 @@
 // rather than `astro:content` so `check` can run it from plain Node without
 // booting Astro — `content.config.ts` wraps these in collections, nothing more.
 import { z } from 'astro/zod';
-import { ID_PATTERN } from './anchor.ts';
+import { ANCHOR_PATTERN, ID_PATTERN, MAX_NOTE } from './anchor.ts';
 
 // Exported alongside the whole-file schemas below because `bin/gen-schemas.mjs`
 // hoists the shared shapes into named `$defs`. A generated schema that says
@@ -26,6 +26,36 @@ export const ref = z
 export type Ref = z.infer<typeof ref>;
 const refs = z.array(ref).optional().describe('Links to where this lives — one meaning wherever the field appears.');
 
+// A reader's note about the node it sits on. It lives in the document so one
+// file holds a node and everything said about it; a figure never draws it, and
+// resolving a note deletes it. `about` is for a note written about one use of a
+// shared entry: the note sits on the activity and names the entry it is about.
+export const NOTE_STATUSES = ['open', 'question'] as const;
+
+export const annotation = z
+  .object({
+    id: z.string().regex(/^[a-z0-9]{6}$/, 'six lower-case letters or digits').describe('Minted by the tool that wrote the note.'),
+    // Astro's YAML reader hands an unquoted timestamp over as a Date; `check` reads it as a string.
+    created: z.preprocess((v) => (v instanceof Date ? v.toISOString() : v), z.string()).describe('When the note was written, as an ISO timestamp.'),
+    by: z.string().optional().describe('Who wrote the note — a name, or `agent`. Absent for a note written on the page.'),
+    status: z
+      .enum(NOTE_STATUSES)
+      .optional()
+      .describe('`question` when the note asks a person something and waits for the answer. Absent means open.'),
+    text: z
+      .preprocess((v) => (v instanceof Date ? v.toISOString() : typeof v === 'number' ? String(v) : v), z.string().min(1).max(MAX_NOTE))
+      .describe('The note itself. Quote it, or write it as a `|-` block.'),
+    about: z
+      .string()
+      .regex(new RegExp(ANCHOR_PATTERN), 'a model id such as `tool:ci-workflows`')
+      .optional()
+      .describe('The entry this note is about when that is not the node it sits on, as `kind:id`.'),
+  })
+  .strict()
+  .describe('An open note a reader left on this node. Not drawn by any figure; removed when it is dealt with.');
+export type AnnotationEntry = z.infer<typeof annotation>;
+const annotations = z.array(annotation).optional().describe('Open notes readers left on this node.');
+
 // The two catalog-entry shapes. Artifacts and events are named and described;
 // roles and harnesses add the one-line caption a figure prints beside them.
 // Written once because four shelves being the same shape is the point, not a
@@ -35,6 +65,7 @@ export const entry = z.object({
   name: z.string().describe('The label a figure prints for this entry.'),
   description: z.string().optional().describe('Markdown the drawer renders when a reader stops on this entry.'),
   refs,
+  annotations,
 });
 export const captioned = entry.extend({
   note: z.string().optional().describe('The one line a figure can afford to print beside this entry.'),
@@ -118,6 +149,7 @@ export interface SubActivity {
   open?: OpenSlot;
   recommends?: Recommendation[];
   refs?: Ref[];
+  annotations?: AnnotationEntry[];
   activities?: SubActivity[];
 }
 
@@ -135,6 +167,7 @@ export const subActivity: z.ZodType<SubActivity> = z.lazy(() =>
     open: openSlot.optional(),
     recommends: z.array(recommendation).optional().describe('Tools this step could use. Does not fill it.'),
     refs,
+    annotations,
     activities: z.array(subActivity).optional().describe('A sub-process: steps inside this step, using the same roles and artifacts.'),
   }).superRefine(oneOrTheOther)
 );
@@ -157,6 +190,7 @@ export const activity = z
     // page that governs it. They belong to the step, not to whatever tool the
     // step happens to have, so an unclaimed activity can carry them too.
     refs,
+    annotations,
     activities: z.array(subActivity).optional().describe('A sub-process: steps inside this step, living in the parent stage.'),
   })
   .superRefine(oneOrTheOther);
@@ -180,6 +214,7 @@ export const tool = z.object({
   // form more than the artifact it acts on does.
   description: z.string().optional(),
   refs,
+  annotations,
 });
 
 // The same `note` / `description` split the catalogs use, applied to the two
@@ -203,6 +238,7 @@ export const teamSchema = z.object({
   note: z.string().optional().describe('The one line the masthead prints and the page hands to `<meta>`.'),
   description: z.string().optional().describe('Markdown the drawer renders: what this document assumes and how it wants to be read.'),
   refs,
+  annotations,
   version: z.string().describe('The document version, as the team numbers it.'),
   status: z.enum(['living', 'draft']).default('living').describe('`draft` while the document describes how the session went; `living` once it describes how the team actually works.'),
   // `note` is the one line a figure can afford to print beside the thing;
@@ -260,6 +296,7 @@ export const processSchema = z.object({
   note: z.string().optional().describe('The one line the process index prints and the page hands to `<meta>`.'),
   description: z.string().optional().describe('Markdown the drawer renders: what this process assumes and how it wants to be read.'),
   refs,
+  annotations,
   stages: z
     .array(z.object({ id, name: z.string().describe('The label the stage prints.') }))
     .min(1)

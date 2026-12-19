@@ -12,6 +12,10 @@ artifacts:
 
       - a bullet
       - and a second one, so the list is a list
+    annotations:
+      - id: b63053
+        created: 2026-12-19T18:45:49.477Z
+        text: A note on an artifact entry.
   # bare: no description
   - id: draft
     name: Draft

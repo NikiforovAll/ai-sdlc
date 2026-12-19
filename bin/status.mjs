@@ -12,24 +12,36 @@ import { address, checkTeam } from './check.mjs';
 // Every shelf an id can be resolved against, in the order the report reads them.
 const KINDS = ['roles', ...CATALOG_KEYS];
 
-const list = (x) => (Array.isArray(x) ? x : []);
+export const list = (x) => (Array.isArray(x) ? x : []);
 const ids = (entries) => new Set(list(entries).map((e) => e?.id).filter((id) => typeof id === 'string'));
 
 // Every activity, sub-activities included, with the YAML path that addresses it
 // — a dangling id is only actionable if you can find the line that wrote it.
-function walkActivities(doc) {
+export function walkActivities(doc) {
   const out = [];
-  const walk = (a, path) => {
+  const walk = (a, path, parents) => {
     if (!a || typeof a !== 'object') return;
-    out.push({ activity: a, path });
-    list(a.activities).forEach((c, i) => walk(c, `${path}.activities.${i}`));
+    out.push({ activity: a, path, parents });
+    list(a.activities).forEach((c, i) => walk(c, `${path}.activities.${i}`, [...parents, a]));
   };
-  list(doc?.activities).forEach((a, i) => walk(a, `activities.${i}`));
+  list(doc?.activities).forEach((a, i) => walk(a, `activities.${i}`, []));
   return out;
 }
 
+export function* referencesOf(a, path) {
+  for (const [i, r] of list(a.roles).entries()) yield { kind: 'roles', id: r, as: 'roles', path: `${path}.roles.${i}` };
+  for (const field of ['consumes', 'produces']) {
+    for (const [i, x] of list(a[field]).entries()) yield { kind: 'artifacts', id: x, as: field, path: `${path}.${field}.${i}` };
+  }
+  if (a.tooling?.tool) yield { kind: 'tools', id: a.tooling.tool, as: 'tooling', path: `${path}.tooling.tool` };
+  for (const [i, r] of list(a.recommends).entries()) {
+    yield { kind: 'tools', id: r?.tool, as: 'recommends', path: `${path}.recommends.${i}.tool` };
+    if (r?.event) yield { kind: 'events', id: r.event, as: 'recommends', path: `${path}.recommends.${i}.event` };
+  }
+}
+
 export async function describeTeam(teamDir) {
-  const { problems, team, docs, fileOf } = await checkTeam(teamDir);
+  const { problems, team, docs, fileOf, notes } = await checkTeam(teamDir);
 
   const catalog = Object.fromEntries(KINDS.map((k) => [k, ids(team?.[k])]));
   const seen = Object.fromEntries(KINDS.map((k) => [k, new Set()]));
@@ -59,24 +71,17 @@ export async function describeTeam(teamDir) {
 
     for (const { activity: a, path } of walkActivities(data)) {
       activities += 1;
-      list(a.roles).forEach((r, i) => refer('roles', r, file, `${path}.roles.${i}`));
-      list(a.consumes).forEach((x, i) => refer('artifacts', x, file, `${path}.consumes.${i}`));
-      list(a.produces).forEach((x, i) => refer('artifacts', x, file, `${path}.produces.${i}`));
+      for (const r of referencesOf(a, path)) refer(r.kind, r.id, file, r.path);
 
       // A fill counts as filled whether or not it names a tool: the state is
       // declared by `tooling:`, and only the reference to the catalog depends on
       // there being a tool id to refer to.
       if (a.tooling) filled += 1;
-      if (a.tooling?.tool) refer('tools', a.tooling.tool, file, `${path}.tooling.tool`);
       // Declared, not inferred, and counted rather than subtracted: the third
       // state is work the team does itself, and a state nobody counts is a state
       // the next one silently lands in.
       if (a.open) open += 1;
       if (!a.tooling && !a.open) unclaimed += 1;
-      list(a.recommends).forEach((r, i) => {
-        refer('tools', r?.tool, file, `${path}.recommends.${i}.tool`);
-        if (r?.event) refer('events', r.event, file, `${path}.recommends.${i}.event`);
-      });
 
       // A sub-activity inherits its parent's stage, so only the top level names one.
       if (typeof a.stage === 'string' && !path.includes('.activities.') && !stageIds.has(a.stage)) {
@@ -109,6 +114,7 @@ export async function describeTeam(teamDir) {
     },
     unused,
     dangling,
+    notes: { open: notes.annotations.length, dangling: notes.dangling },
     problems,
   };
 }
@@ -150,6 +156,12 @@ export function reportStatus(s) {
     for (const d of s.dangling) {
       out.push(`    ${address(d.file)}  ${d.path}  →  ${d.id}`);
     }
+  }
+
+  out.push(row('annotations', s.notes.open, s.notes.open ? 'open — `ai-sdlc annotations` lists them' : ''));
+  if (s.notes.dangling.length) {
+    out.push('', '  notes about an entry that is not in the document');
+    for (const d of s.notes.dangling) out.push(`    ${address(d.file)}  ${d.id}  →  ${d.about}`);
   }
 
   if (s.problems.length) {

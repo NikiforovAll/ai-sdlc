@@ -25,6 +25,7 @@ import {
   processSchema,
   id,
   ref,
+  annotation,
   entry,
   captioned,
   fill,
@@ -49,7 +50,7 @@ const SCHEMA_BASE_URL = 'https://raw.githubusercontent.com/NikiforovAll/ai-sdlc/
 // it first appeared — `#/$defs/Process/properties/activities/items/properties/
 // activities/items`, which is correct and unreadable and moves whenever the
 // shape around it moves.
-const shared = { id, ref, entry, captioned, fill, recommendation, openSlot, tool, subActivity };
+const shared = { id, ref, annotation, entry, captioned, fill, recommendation, openSlot, tool, subActivity };
 
 // draft-07 rather than 2020-12: `redhat.vscode-yaml` implements draft-07
 // completely and 2020-12 only in part, and the editor is the whole point.

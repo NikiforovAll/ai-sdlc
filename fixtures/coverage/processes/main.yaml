@@ -55,6 +55,22 @@ activities:
     refs:
       - https://example.invalid/step-reading
       - docs/naming-standard.md
+    annotations:
+      - id: 367a2f
+        created: 2026-12-19T18:45:49.504Z
+        text: |-
+          A note on an activity.
+          Two lines, so a block scalar is in the fixture too.
+      - id: feb7aa
+        created: 2026-12-19T18:45:49.510Z
+        about: role:author
+        text: A note with `about:` — written about this role as this activity uses it, so it sits on the activity.
+      - id: b4e211
+        created: "2026-12-19T19:12:21.764Z"
+        by: agent
+        status: question
+        about: tool:t-full
+        text: "A note with every optional key: who wrote it, and that it waits for an answer."
 
   # Multi-role, a minimal fill, a minimal recommendation, and children.
   - id: shape
@@ -100,6 +116,10 @@ activities:
               need: >-
                 A gap declared inside a sub-process, so the dashed treatment has
                 to survive two levels of nesting.
+            annotations:
+              - id: f94aba
+                created: 2026-12-19T18:45:49.517Z
+                text: A note on a nested activity.
       # A fill that names no tool: the level is claimed and nothing on the shelf
       # owns the step, so the drawer draws the ladder with no tool line above it.
       - id: shape-c
@@ -176,3 +196,7 @@ activities:
       - tool: t-auto
         level: autonomous
         usage: The top rung on a recommendation, where nothing holds a gate.
+annotations:
+  - id: "234336"
+    created: 2026-12-19T18:45:49.497Z
+    text: A note on a whole process. `minimal` carries none.

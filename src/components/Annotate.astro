@@ -21,7 +21,9 @@ import { MAX_NOTE } from '../lib/anchor';
 <div class="ann" data-ann>
   <div class="ann__bar" data-ann-bar>
     <span class="tab">ANNOTATE</span>
-    <span class="ann__hint" data-ann-hint>click anything · esc to leave</span>
+    <span class="ann__hint">click a node, or the title for the whole document · esc to leave</span>
+    <span class="ann__tally" data-ann-tally hidden></span>
+    <button type="button" class="ann__next" data-ann-next hidden>NEXT →</button>
   </div>
 </div>
 
@@ -67,7 +69,9 @@ import { MAX_NOTE } from '../lib/anchor';
     position: fixed;
     left: 14px;
     bottom: 14px;
-    z-index: 90;
+    /* Above the composer: the bar holds the way to the next note, and a card
+       placed against a node in this corner must not cover it. */
+    z-index: 92;
     font-family: var(--font);
   }
 
@@ -154,6 +158,7 @@ import { MAX_NOTE } from '../lib/anchor';
      than as a second piece of chrome that happens to be on at the same time. */
   .ann__bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     padding: 5px 10px 5px 5px;
@@ -172,6 +177,27 @@ import { MAX_NOTE } from '../lib/anchor';
   .ann__hint {
     color: var(--muted);
     text-transform: uppercase;
+  }
+
+  .ann__tally {
+    text-transform: uppercase;
+  }
+
+  .ann__next {
+    padding: 2px 7px;
+    background: none;
+    border: 1px solid var(--accent-on-ink);
+    color: var(--accent-on-ink);
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: inherit;
+    text-transform: uppercase;
+  }
+
+  .ann__next:hover,
+  .ann__next:focus-visible {
+    background: var(--accent-on-ink);
+    color: var(--ink);
   }
 
   /* Placed by the script against the clicked node, so the sentence and its
@@ -353,6 +379,8 @@ import { MAX_NOTE } from '../lib/anchor';
   /* Both addressing schemes, or the activity cards — the thing a reader clicks
      first — are the one part of the figure the mode does not light up. */
   :global(body[data-annotate] [data-detail-key]:hover),
+  :global(body[data-annotate] [data-open-process]:hover),
+  :global(body[data-annotate] [data-open-team]:hover),
   :global(body[data-annotate] [data-act]:hover) {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
@@ -392,15 +420,8 @@ import { MAX_NOTE } from '../lib/anchor';
   // The route and the anchor test, from the module the endpoint reads them
   // from — a client that mints an anchor the server rejects, or posts to a path
   // it does not answer, is the failure a second copy of either would cause.
-  import { ANNOTATIONS_ROUTE, chainText, crumbOf, isAnchor, toContext } from '../lib/anchor';
-
-  interface Annotation {
-    id: string;
-    anchor: string;
-    context?: string[];
-    created: string;
-    note: string;
-  }
+  import { ANNOTATIONS_ROUTE, chainText, crumbOf, isAnchor, keyToAnchor, noteTag, toContext } from '../lib/anchor';
+  import type { Annotation } from '../lib/annotations';
 
   /** One step of the chain the click landed in: what it names, and the element that named it. */
   interface Link {
@@ -417,7 +438,9 @@ import { MAX_NOTE } from '../lib/anchor';
   const cancel = composer.querySelector<HTMLButtonElement>('[data-ann-cancel]')!;
   const newNote = composer.querySelector<HTMLButtonElement>('[data-ann-new]')!;
   const trail = composer.querySelector<HTMLElement>('[data-ann-trail]')!;
-  const hint = document.querySelector<HTMLElement>('[data-ann-hint]')!;
+  const tally = document.querySelector<HTMLElement>('[data-ann-tally]')!;
+  const next = document.querySelector<HTMLButtonElement>('[data-ann-next]')!;
+  const bar = document.querySelector<HTMLElement>('[data-ann-bar]');
 
   // The endpoint is relative, so a `base` prefix rides along without this
   // knowing what it is.
@@ -472,7 +495,7 @@ import { MAX_NOTE } from '../lib/anchor';
     // A bare key is an activity id; a prefixed one already names its kind.
     // `__`-prefixed keys are the drawer's own panels (`__process`, `__open`,
     // `__team`), not nodes in the model.
-    return !key || key.startsWith('__') ? null : key.includes(':') ? key : `activity:${key}`;
+    return keyToAnchor(key);
   };
 
   // Best-effort resolution (D-ANN-3), now the whole way up rather than one step:
@@ -498,20 +521,35 @@ import { MAX_NOTE } from '../lib/anchor';
       // not name — a drawer route like `open:feature` — is not a step.
       if (key && isAnchor(key)) add(key, node);
     }
-    add(docAnchor(el), null);
+    add(docAnchor(el), titleOf(el));
     return links;
   }
+
+  // A document's own node is its masthead title, so a note about a whole
+  // process or the team is still a note beside something.
+  const TITLE = '[data-open-process], [data-open-team]';
+  const titleOf = (from: Element | null) =>
+    from?.closest('[data-doc]')?.querySelector<HTMLElement>(TITLE) ??
+    [...document.querySelectorAll<HTMLElement>(TITLE)].find(drawn) ??
+    null;
+
+  const NODES = `${ADDRESSED}, ${TITLE}`;
+  const anchorOf = (el: HTMLElement) => (el.matches(TITLE) ? docAnchor(el) : keyOf(el));
+
+  const unmark = () => {
+    for (const el of document.querySelectorAll('[data-ann-marked]')) el.removeAttribute('data-ann-marked');
+  };
 
   // The reverse trip, for marking. One pass over everything the page addresses,
   // asked the same question `chainAt` asks it — so a node that can be annotated
   // is exactly a node that can be marked, with no second mapping to keep in
   // step. `team` and `process:` name a whole document, which has no node.
   function mark() {
-    for (const el of document.querySelectorAll('[data-ann-marked]')) el.removeAttribute('data-ann-marked');
+    unmark();
     const anchors = new Set(known.map((a) => a.anchor));
     if (!anchors.size) return;
-    for (const el of document.querySelectorAll<HTMLElement>(ADDRESSED)) {
-      const key = keyOf(el);
+    for (const el of document.querySelectorAll<HTMLElement>(NODES)) {
+      const key = anchorOf(el);
       if (key && anchors.has(key)) el.setAttribute('data-ann-marked', '');
     }
   }
@@ -524,21 +562,6 @@ import { MAX_NOTE } from '../lib/anchor';
 
   const label = (anchor: string) => (anchor === 'team' ? 'THE DOCUMENT' : anchor.replace(':', ' · '));
 
-  async function load() {
-    try {
-      const res = await fetch(ENDPOINT, { headers: { accept: 'application/json' } });
-      known = res.ok ? ((await res.json()).annotations ?? []) : [];
-      hint.textContent = known.length
-        ? `click anything · ${known.length} open · esc to leave`
-        : 'click anything · esc to leave';
-    } catch {
-      // Serving a built file, or the dev server is gone: the mode still captures,
-      // and the save is where the failure has to be told.
-      known = [];
-    }
-    mark();
-  }
-
   // One switch per document, and the export puts several documents in one file —
   // so the pressed state is written to all of them, not to the one that was
   // clicked. The mode is a property of the page.
@@ -547,20 +570,156 @@ import { MAX_NOTE } from '../lib/anchor';
     for (const t of toggles) t.setAttribute('aria-pressed', String(on));
   };
 
-  function arm() {
+  const DOCUMENT = (anchor: string) => anchor === 'team' || anchor.startsWith('process:');
+  const pageDocs = new Set([...document.querySelectorAll('[data-doc]')].map(docAnchor));
+
+  // The document a note was written in: the outermost step of its chain. A note
+  // with no chain sits on a shared entry, which is the team document's — every
+  // process page draws that entry, and the note is still one stop, not one each.
+  const current = [...pageDocs][0] ?? 'team';
+  const homeOf = (a: Annotation) => [...(a.context ?? []), a.anchor].find(DOCUMENT) ?? 'team';
+
+  const drawn = (el: HTMLElement) => el.getClientRects().length > 0;
+
+  // The node a note is about, as this page draws it now. A shared entry is
+  // drawn under every activity that uses it, so the one inside the note's own
+  // chain is preferred over the first one in the markup.
+  function nodeFor(anchor: string, above?: string) {
+    const nodes = [...document.querySelectorAll<HTMLElement>(NODES)].filter((el) => anchorOf(el) === anchor && drawn(el));
+    return nodes.find((el) => above && chainAt(el).some((l) => l.anchor === above)) ?? nodes[0] ?? null;
+  }
+
+  // The chosen link's own node, or the nearest one above it that this view
+  // draws: a tool the flow does not draw is still read beside its activity.
+  const seat = () => chain.slice(0, pick + 1).findLast((l) => l.node)?.node ?? titleOf(null);
+
+  interface Tallies {
+    homes: string[];
+    local: Annotation[];
+    away: string[];
+  }
+
+  // This page's notes, and the other documents that hold notes, in one fixed
+  // ring read from this page on — so "go to" walks every document once instead
+  // of bouncing between two.
+  function tallies(): Tallies {
+    const homes = known.map(homeOf);
+    const ring = [...new Set([...homes, current])].sort();
+    const i = ring.indexOf(current);
+    return {
+      homes,
+      local: known.filter((_, n) => pageDocs.has(homes[n])),
+      away: [...ring.slice(i + 1), ...ring.slice(0, i)].filter((home) => !pageDocs.has(home)),
+    };
+  }
+
+  // Which of this page's notes the bar last opened. -1 is none yet.
+  let cursor = -1;
+  const leaving = ({ local, away }: Tallies) => cursor >= local.length - 1 && away.length > 0;
+
+  function showTally(t = tallies()) {
+    for (const count of document.querySelectorAll<HTMLElement>('[data-ann-count]')) {
+      count.hidden = known.length === 0;
+      count.textContent = String(known.length);
+    }
+    const parts = t.away.map((home) => `${t.homes.filter((h) => h === home).length} in ${crumbOf(home)}`);
+    if (t.local.length) parts.unshift(cursor < 0 ? `${t.local.length} here` : `note ${cursor + 1} of ${t.local.length}`);
+    tally.hidden = next.hidden = known.length === 0;
+    tally.textContent = parts.join(' · ');
+    next.textContent = leaving(t) ? `go to ${crumbOf(t.away[0])} →` : 'next →';
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(ENDPOINT, { headers: { accept: 'application/json' } });
+      known = res.ok ? ((await res.json()).annotations ?? []) : [];
+    } catch {
+      // Serving a built file, or the dev server is gone: the mode still captures,
+      // and the save is where the failure has to be told.
+      known = [];
+    }
+    const t = tallies();
+    if (cursor >= t.local.length) cursor = -1;
+    showTally(t);
+    if (armed()) mark();
+  }
+
+  // Not in the address bar: the mode is a write path and the link states a
+  // reading. The tab's own storage carries it. A note write changes a YAML file
+  // the dev server watches, so the page reloads under the reader — and so does
+  // any other edit to the folder. The mode and the sentence being written are
+  // put back after the reload; `STEP` is the mode carried across the one jump
+  // the bar makes, where the next page opens its first note.
+  const MODE = 'ai-sdlc:annotate-on';
+  const STEP = 'step';
+  const DRAFT = 'ai-sdlc:annotate-draft';
+
+  const centre = () => ({ x: window.innerWidth / 2 - 180, y: window.innerHeight / 3 });
+
+  interface Draft {
+    page: string;
+    anchors: string[];
+    pick: number;
+    text: string;
+    editing?: string;
+  }
+
+  function keepDraft() {
+    if (composer.hidden) return;
+    const draft: Draft = { page: location.pathname, anchors: chain.map((l) => l.anchor), pick, text: text.value, editing: editing?.id };
+    sessionStorage.setItem(DRAFT, JSON.stringify(draft));
+  }
+
+  const linksOf = (anchors: string[]): Link[] => anchors.map((anchor, i) => ({ anchor, node: nodeFor(anchor, anchors[i - 1]) }));
+
+  function restoreDraft() {
+    const stored = sessionStorage.getItem(DRAFT);
+    if (!stored) return;
+    const draft = JSON.parse(stored) as Draft;
+    if (draft.page !== location.pathname || !draft.anchors.length) return sessionStorage.removeItem(DRAFT);
+    const note = known.find((a) => a.id === draft.editing);
+    openComposer(linksOf(draft.anchors), centre(), note);
+    if (draft.pick < chain.length - 1) select(draft.pick, note);
+    editing = note ?? null;
+    text.value = draft.text;
+    showPrior();
+    keepDraft();
+  }
+
+  function step() {
+    const t = tallies();
+    if (leaving(t)) {
+      sessionStorage.setItem(MODE, STEP);
+      const home = t.away[0];
+      location.href = new URL(home === 'team' ? '.' : crumbOf(home), document.baseURI).href;
+      return;
+    }
+    if (!t.local.length) return;
+    cursor = (cursor + 1) % t.local.length;
+    const note = t.local[cursor];
+    const links = linksOf([...(note.context ?? []), note.anchor]);
+    links.findLast((l) => l.node)?.node?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    openComposer(links, centre(), note);
+    showTally(t);
+  }
+
+  async function arm() {
     document.body.setAttribute('data-annotate', '');
+    sessionStorage.setItem(MODE, '1');
     showArmed(true);
-    void load();
+    await load();
   }
 
   function disarm() {
     document.body.removeAttribute('data-annotate');
+    sessionStorage.removeItem(MODE);
     showArmed(false);
     closeComposer();
-    // Leaving takes the marks with it, so the next arming draws what the folder
-    // holds then rather than what it held before.
-    known = [];
-    mark();
+    cursor = -1;
+    unmark();
+    // The count on the switch outlives the mode, and a note just saved or
+    // resolved has to change it.
+    void load();
   }
 
   // Beside the node, on whichever side has room. The card is fixed, the node
@@ -583,14 +742,16 @@ import { MAX_NOTE } from '../lib/anchor';
 
     // A click on lane background names no node, but it still names a place —
     // the pointer becomes a box of no size, so one rule places both cases.
-    const box = at()?.node?.getBoundingClientRect() ?? new DOMRect(point.x, point.y, 0, 0);
+    const box = seat()?.getBoundingClientRect() ?? new DOMRect(point.x, point.y, 0, 0);
 
     let left = box.right + GAP;
     if (left + w > right) left = box.left - GAP - w;
     if (left < EDGE) left = Math.min(Math.max(EDGE, box.left), right - w);
 
     composer.style.left = `${Math.max(EDGE, Math.min(left, right - w))}px`;
-    composer.style.top = `${Math.max(EDGE, Math.min(box.top, vh - EDGE - h))}px`;
+    // The bar sits over the bottom edge, and a card under it has a SAVE the reader cannot press.
+    const floor = bar && drawn(bar) ? bar.getBoundingClientRect().top - GAP : vh - EDGE;
+    composer.style.top = `${Math.max(EDGE, Math.min(box.top, floor - h))}px`;
   }
 
   // Scroll events arrive faster than frames, and each `place()` reads layout
@@ -623,7 +784,8 @@ import { MAX_NOTE } from '../lib/anchor';
         const p = document.createElement('p');
         const id = document.createElement('b');
         id.textContent = `${a.id} `;
-        p.append(id, a.note);
+        const tag = noteTag(a);
+        p.append(id, tag ? `[${tag}] ${a.note}` : a.note);
         // Two notes on one shared catalog entry are usually about two different
         // uses of it, so the list says where each was written or the reader
         // reads them as the same complaint twice.
@@ -662,7 +824,7 @@ import { MAX_NOTE } from '../lib/anchor';
 
   // File the note against one link of the chain. Called for the preselected one
   // when the composer opens, and again whenever the reader picks another.
-  function select(i: number) {
+  function select(i: number, prefer?: Annotation) {
     // Before anything moves: has the reader written since the box was filled?
     // An untouched box is still the layer's suggestion, so moving the anchor
     // re-suggests. A sentence they typed is theirs, so it follows them to the
@@ -673,7 +835,7 @@ import { MAX_NOTE } from '../lib/anchor';
     // The clicked element alone, not every twin the anchor marks: the subject of
     // the sentence being written is the node the reader is looking at.
     clearTarget();
-    at()?.node?.setAttribute('data-ann-target', '');
+    seat()?.setAttribute('data-ann-target', '');
     if (untouched) {
       // A marked node already carries a sentence, and the reader who lands on it
       // is almost always coming back to that sentence — so the note opens rather
@@ -681,16 +843,18 @@ import { MAX_NOTE } from '../lib/anchor';
       // one opened; the rest stay listed above it, and `+ NEW NOTE` is the way
       // out to a blank one.
       const existing = known.filter((a) => a.anchor === at()?.anchor);
-      editing = existing[existing.length - 1] ?? null;
+      editing = prefer ?? existing[existing.length - 1] ?? null;
       text.value = editing?.note ?? '';
     } else editing = null;
     showTrail();
     showPrior();
     place();
+    keepDraft();
   }
 
   function closeComposer() {
     composer.hidden = true;
+    sessionStorage.removeItem(DRAFT);
     window.removeEventListener('scroll', reposition, SCROLL);
     window.removeEventListener('resize', reposition);
     chain = [];
@@ -704,7 +868,7 @@ import { MAX_NOTE } from '../lib/anchor';
     clearTarget();
   }
 
-  function openComposer(links: Link[], at: { x: number; y: number }) {
+  function openComposer(links: Link[], at: { x: number; y: number }, note?: Annotation) {
     closeComposer();
     chain = links;
     point = at;
@@ -712,7 +876,7 @@ import { MAX_NOTE } from '../lib/anchor';
     composer.hidden = false;
     // The innermost link, which is where the pointer was. Everything above it is
     // context until the reader says otherwise.
-    select(links.length - 1);
+    select(links.length - 1, note);
     // Capture, so a scroll inside the drawer or any other scroller moves the
     // card with the node it is about — those do not bubble.
     window.addEventListener('scroll', reposition, SCROLL);
@@ -730,7 +894,9 @@ import { MAX_NOTE } from '../lib/anchor';
       if (el?.closest('[data-ann]')) return;
       e.preventDefault();
       e.stopPropagation();
-      openComposer(chainAt(el), { x: e.clientX, y: e.clientY });
+      const links = chainAt(el);
+      if (links.length === 1 && !el?.closest(TITLE)) return;
+      openComposer(links, { x: e.clientX, y: e.clientY });
     },
     true
   );
@@ -752,12 +918,34 @@ import { MAX_NOTE } from '../lib/anchor';
       const el = e.target as HTMLElement | null;
       if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement || el?.isContentEditable) return;
       e.preventDefault();
-      armed() ? disarm() : arm();
+      armed() ? disarm() : void arm();
     },
     true
   );
 
-  for (const t of toggles) t.addEventListener('click', () => (armed() ? disarm() : arm()));
+  for (const t of toggles) t.addEventListener('click', () => (armed() ? disarm() : void arm()));
+
+  next.addEventListener('click', step);
+
+  // A note resolved from the terminal is gone from the folder while this tab
+  // sat in the background.
+  window.addEventListener('focus', () => void load());
+
+  const carried = sessionStorage.getItem(MODE);
+  if (carried) void arm().then(carried === STEP ? step : restoreDraft);
+  else void load();
+
+  text.addEventListener('input', () => {
+    status.textContent = '';
+    keepDraft();
+  });
+
+  text.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      composer.requestSubmit();
+    }
+  });
 
   cancel.addEventListener('click', closeComposer);
 
@@ -766,6 +954,7 @@ import { MAX_NOTE } from '../lib/anchor';
     text.value = '';
     showPrior();
     place();
+    keepDraft();
     text.focus();
   });
 
@@ -773,7 +962,11 @@ import { MAX_NOTE } from '../lib/anchor';
     e.preventDefault();
     const note = text.value.trim();
     const anchor = at()?.anchor;
-    if (!note || !anchor) return;
+    if (!anchor) return;
+    if (!note) {
+      status.textContent = 'write the note first';
+      return;
+    }
     save.disabled = true;
     status.textContent = 'saving…';
     try {
@@ -790,8 +983,10 @@ import { MAX_NOTE } from '../lib/anchor';
         }),
       });
       if (!res.ok) throw new Error(((await res.json()) as { error?: string }).error ?? `HTTP ${res.status}`);
-      // One arming is one note: the mode leaves with the note (D-ANN-3).
-      disarm();
+      // The mode stays on: a reader in a session leaves several notes, and the
+      // reload this write causes would otherwise land them back in reading mode.
+      closeComposer();
+      await load();
     } catch (err) {
       status.textContent = (err as Error).message;
       save.disabled = false;

@@ -13,6 +13,10 @@ harnesses:
 
       A runtime the team already has. It states no activities of its own — the
       tools inside it are named by the work, never the other way round.
+    annotations:
+      - id: 6a13d1
+        created: 2026-12-19T18:45:49.482Z
+        text: A note on a harness entry.
   # bare: no note, no description
   - id: bare-harness
     name: Bare Harness

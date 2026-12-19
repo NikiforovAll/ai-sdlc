@@ -105,6 +105,8 @@ open:
 
 Open is declared, never inferred. Stating both `tooling:` and `open:` fails `check`.
 
+The team, a process, an activity and every catalog entry also take `annotations: [{ id, created, text, about?, by?, status? }]`: the open notes readers left on that node. No figure draws it. Write one with `ai-sdlc annotate`, remove one with `ai-sdlc annotations <dir> --resolve <id>`, and keep the list on its node when you edit around it.
+
 The level ladder reads as *where the human stands*: **manual** (doing it) → **assisted** (in the loop) → **delegated-review** (on the loop) → **gated-autonomous** (at the gate) → **autonomous** (nowhere).
 
 The top rung claims nothing can stop the run: no hook, no exit code, no protection rule, no person. A gate somebody could stand at but does not is still `gated-autonomous`. Write `autonomous` when the absence is a fact about the system, not about the day.

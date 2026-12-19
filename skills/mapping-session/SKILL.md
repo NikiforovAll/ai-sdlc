@@ -38,6 +38,10 @@ Before every write, say what you are recording, in the model's vocabulary:
 
 Narrating is the step that teaches. The team learns the ontology by watching their own sentences become it, and a session that ends with a correct document and an author who cannot maintain it has failed.
 
+### When they point at the page
+
+The address bar of the served page names the node the team has open. When someone pastes that link, or says "this one", run `ai-sdlc show <dir> '<link>'`. It prints the file, the line, the node, and every activity that uses it. An anchor such as `tool:ci-workflows` works in place of the link.
+
 ### Keep the redraw hot
 
 One activity per edit. Assembling a whole file in one pass buys a sixty-second silence, and that is where the room stops watching the page and starts checking phones.
@@ -80,6 +84,8 @@ Record a tool the moment someone volunteers one, and open tooling questions only
 Run `ai-sdlc status <dir>` and fix every id it lists as **referenced but not in a catalog** before the next question. That is your most likely mistake — an activity naming a role or artifact you never added to a catalog — and it is mostly silent; the cheatsheet's *Verifying* section says which kinds fail loudly and which just drop an arrow.
 
 When the page stops updating, run `ai-sdlc check <dir>`: that is a schema error, and it prints the file, the path and the message.
+
+An `annotations:` list on a node holds what readers said about it on the page. Carry the list along when you rewrite, move or rename that node, and tell the coach before you delete a node that has one. Draining the notes is the `sdlc-annotate` skill's job.
 
 Process facts live in the YAML. A fact recorded only in the conversation is not recorded.
 

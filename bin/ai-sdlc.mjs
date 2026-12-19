@@ -6,7 +6,9 @@
 //   ai-sdlc export <team-dir> [--out <file>]
 //   ai-sdlc check  <team-dir>
 //   ai-sdlc status <team-dir>
-//   ai-sdlc annotations <team-dir> [--json] [--resolve <id>]
+//   ai-sdlc show   <team-dir> <anchor-or-link> [--in <anchor>] [--json]
+//   ai-sdlc annotations <team-dir> [--json] [--process <id>] [--since <date>] [--resolve <id>]
+//   ai-sdlc annotate <team-dir> <anchor> "<text>" [--in <anchor>] [--by <name>] [--status question]
 //
 // `<team-dir>` is required in all of them. No default and no cwd sniffing: the
 // CLI is always explicit about what it renders, and `npm run dev` stays the
@@ -32,11 +34,26 @@ const USAGE = `ai-sdlc — render a team's delivery process document
   ai-sdlc export <team-dir> [--out <file>]          one self-contained HTML file
   ai-sdlc check  <team-dir>                         validate the YAML, print errors
   ai-sdlc status <team-dir>                         how far along the document is
+  ai-sdlc show   <team-dir> <anchor-or-link>        where a node lives: file, line, the chain above it
+                 [--in <anchor>] [--json]           an anchor is kind:id or team; a link is the page's own
   ai-sdlc example [--copy <dir>] [--path]           serve the worked example, copy it, or print its path
   ai-sdlc annotations <team-dir> [--json]           what readers flagged on the served page
+                      [--process <id>]              only the notes stored in that process
+                      [--since <date>]              only the notes written on or after that date
                       [--resolve <id>]              delete one that has been dealt with
+  ai-sdlc annotate <team-dir> <anchor> "<text>"     leave a note without the page
+                   [--in <anchor>] [--by <name>]    --in names the activity or process a shared entry is used in
+                   [--status question]              a note that waits for a person's answer
 
 <team-dir> holds team.yaml, one file per shared catalog, and processes/*.yaml.`;
+
+function argsOrDie(config) {
+  try {
+    return parseArgs(config);
+  } catch (err) {
+    die(err.message);
+  }
+}
 
 function die(message) {
   console.error(message);
@@ -225,6 +242,9 @@ async function cmdExample(positionals, values) {
   console.log(
     `${await teamDirOf(EXAMPLE_DIR)}\n  team.yaml, processes/*.yaml — the source of the page below\n`
   );
+  // The example is the package's own folder and a public surface. A note written
+  // into it would ship, so the page reads notes here and does not write them.
+  process.env.AISDLC_NOTES = 'read-only';
   await cmdServe([EXAMPLE_DIR], values);
 }
 
@@ -247,7 +267,7 @@ if (!command || command === '--help' || command === '-h') {
   process.exit(command ? 0 : 1);
 }
 
-const { values, positionals } = parseArgs({
+const { values, positionals } = argsOrDie({
   args: rest,
   allowPositionals: true,
   options: {
@@ -259,6 +279,11 @@ const { values, positionals } = parseArgs({
     path: { type: 'boolean' },
     json: { type: 'boolean' },
     resolve: { type: 'string' },
+    in: { type: 'string' },
+    by: { type: 'string' },
+    process: { type: 'string' },
+    since: { type: 'string' },
+    status: { type: 'string' },
   },
 });
 
@@ -269,7 +294,13 @@ try {
   else if (command === 'export') await cmdExport(positionals, values);
   else if (command === 'check') await cmdCheck(positionals);
   else if (command === 'example') await cmdExample(positionals, values);
-  else if (command === 'annotations') {
+  else if (command === 'show') {
+    const { cmdShow } = await import('./show.mjs');
+    await cmdShow(await teamDirOf(positionals[0]), positionals[1], values);
+  } else if (command === 'annotate') {
+    const { cmdAnnotate } = await import('./annotations.mjs');
+    await cmdAnnotate(await teamDirOf(positionals[0]), positionals[1], positionals[2], values);
+  } else if (command === 'annotations') {
     const { cmdAnnotations } = await import('./annotations.mjs');
     await cmdAnnotations(await teamDirOf(positionals[0]), values);
   } else die(`unknown command "${command}"\n\n${USAGE}`);

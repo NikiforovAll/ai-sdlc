@@ -51,6 +51,9 @@ export default function annotate(): AstroIntegration {
               return send(res, 200, { annotations, problems: problems.length });
             }
             if (req.method === 'POST') {
+              if (process.env.AISDLC_NOTES === 'read-only') {
+                return send(res, 403, { error: 'the example is read-only — copy it with `ai-sdlc example --copy <dir>` and serve the copy' });
+              }
               const body = await readBody(req);
               const note = typeof body.note === 'string' ? body.note.trim() : '';
               if (!note) return send(res, 400, { error: 'note is empty' });

@@ -64,29 +64,33 @@ npm run dev        # serves examples/reference at http://localhost:4321
 | `ai-sdlc export <team-dir> [--out <file>]` | One self-contained HTML file that opens from disk — no server, no assets |
 | `ai-sdlc check <team-dir>` | Validate the YAML against the schema. Exits non-zero on problems |
 | `ai-sdlc status <team-dir>` | Inventory how complete the document is. Always exits 0 |
+| `ai-sdlc show <team-dir> <anchor-or-link> [--in <anchor>] [--json]` | Where a node lives: the file, the line, the YAML, and the activities that use it. Takes an anchor (`activity:write-spec`, `team`) or a link copied from the served page |
 | `ai-sdlc example [--copy <dir>] [--path]` | Serve the worked example that ships with the package, copy it to edit, or print the folder it lives in |
-| `ai-sdlc annotations <team-dir> [--json] [--resolve <id>]` | List what readers flagged on the served page, or delete one that has been dealt with |
+| `ai-sdlc annotations <team-dir> [--json] [--process <id>] [--since <date>] [--resolve <id>]` | List what readers flagged on the served page, grouped by process, or delete one that has been dealt with. `--process` and `--since` keep a subset |
+| `ai-sdlc annotate <team-dir> <anchor> "<text>" [--in <anchor>] [--by <name>] [--status question]` | Leave a note without the page. `--in` names the activity or process a shared entry is used in |
 
 `<team-dir>` is required everywhere — there is no default and no cwd sniffing. The folder name is the team id; each file name under `processes/` is that process id.
 
 ## Annotations
 
-A reader who disagrees with the document says so on the page. On a served page press `a` — or click ANNOTATE in the masthead, beside the repo mark — then click the thing that is wrong and write a sentence. While the mode is on the viewport is ringed in green, so a click never means something the reader did not expect. The note is anchored to the model id underneath the click — an activity, a tool, a role — so it survives a re-render and an edit that moves the node; a click that names nothing is a note about the whole document.
+A reader who disagrees with the document says so on the page. On a served page press `a` — or click ANNOTATE in the masthead, beside the repo mark — then click the thing that is wrong and write a sentence. While the mode is on the viewport is ringed in green, so a click never means something the reader did not expect. The note is anchored to the model id underneath the click — an activity, a tool, a role — so it survives a re-render and an edit that moves the node. A note about a whole process, or the whole team, goes on the title in the masthead. A click on empty space does nothing, so every note sits beside the thing it is about.
 
-The composer names the whole chain the click sat inside — `feature → write-spec → spec-interview` — with the nearest step chosen. A tool is drawn under every activity that uses it, so a note about it is usually a note about one of them: click a step to move the anchor up, and the rest is written into the file as `context`, which `ai-sdlc annotations` prints under the note.
+The composer names the whole chain the click sat inside — `feature → write-spec → spec-interview` — with the nearest step chosen. A tool is drawn under every activity that uses it, so a note about it is usually a note about one of them: click a step to move the anchor up, and the rest is the note's `context`, which `ai-sdlc annotations` prints under the note.
 
 Arming the mode marks every node that already carries a note. Click one and its note opens for editing — the composer floats beside the node, prefilled, and saving rewrites that note in place; `+ NEW NOTE` starts a separate one on the same node.
 
-Each note lands as one file under `<team-dir>/annotations/`, so it is versioned with the YAML it is about. `ai-sdlc annotations <team-dir>` prints what is waiting and `--resolve <id>` deletes one that has been folded into the document — the YAML is the record, so a note whose change is already made is noise.
+The ANNOTATE switch shows how many notes the folder holds, whether or not the mode is on. With the mode on, the bar in the bottom-left corner says where they are, `2 here · 1 in feature`, and NEXT opens them one at a time. After the last note on a page the button becomes GO TO, and it opens the next document that has notes with the mode still on.
 
-Draining that inbox is the `skills/sdlc-annotate/` skill's job: it reads the notes, folds each one into the YAML — reading `context` to tell a note about a tool from a note about one activity's use of it — and resolves only the ones it landed, leaving open whatever needs a decision the note does not contain.
+Each note lands in the YAML, in an `annotations:` list on the node it is about, so one file holds a node and everything said about it. A note about one activity's use of a shared entry sits on the activity and names the entry in `about:`. No figure draws the list and the export leaves it out. `ai-sdlc annotations <team-dir>` prints what is waiting and `--resolve <id>` deletes one that has been folded into the document — the YAML is the record, so a note whose change is already made is noise.
+
+Draining that inbox is the `skills/sdlc-annotate/` skill's job: it reads the notes, shows one plan for all of them and asks its questions in a single round before it edits, folds each one into the YAML — reading `context` to tell a note about a tool from a note about one activity's use of it — and resolves only the ones it landed, leaving open whatever needs a decision the note does not contain.
 
 ```sh
 # in Claude Code, after a reading session
 /ai-sdlc:sdlc-annotate ~/teams/acme
 ```
 
-Annotations exist on `serve` only. The exported file has no server to write to and carries no annotation layer, and `check` and `status` never read them: a reader's note cannot break a build.
+Annotations exist on `serve` only. The exported file has no server to write to and carries no annotation layer, and `ai-sdlc example` shows notes but does not save them. `check` validates the shape of a note, that its id is used once, and that it sits on a node that takes notes. `status` counts the open notes and lists any whose `about:` names nothing.
 
 `check` and `status` answer different questions and only `check` is a gate. `check` is schema-only. An id that an activity references but no catalog defines is schema-legal, so `check` passes it — `status` is what reports it.
 

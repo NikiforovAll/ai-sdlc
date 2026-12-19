@@ -80,8 +80,10 @@ let lastWritten: string | null = null;
 const currentHash = () => location.hash.slice(1);
 
 /** What the address bar currently says. Missing and malformed keys are simply absent. */
-export function readState(): UrlState {
-  const raw = currentHash();
+export const readState = (): UrlState => parseHash(currentHash());
+
+/** A hash, without its `#`, read by the same rule wherever a link is read — the page or the CLI. */
+export function parseHash(raw: string): UrlState {
   if (!raw) return {};
   // Every link `useHref` has ever minted is a bare `#act-<id>` / `#tool-<id>`,
   // and a link that was pasted into a chat two months ago is exactly the reader

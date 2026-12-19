@@ -27,6 +27,10 @@ tools:
       - https://example.invalid/full-tool/changelog
       # A repo path, which the document cannot resolve — it draws as text, not a link.
       - fixtures/coverage/full-tool
+    annotations:
+      - id: 6ae0ae
+        created: 2026-12-19T18:45:49.492Z
+        text: A note on a tool entry, about the tool wherever it is used.
   # bare: no note, no refs
   - id: t-bare
     name: Bare Tool

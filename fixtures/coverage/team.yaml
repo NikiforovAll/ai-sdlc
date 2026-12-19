@@ -68,6 +68,10 @@ roles:
       > two different jobs. That is why there are two fields.
 
       See [Layer 1 — the process spine](docs/ontology/01-process-spine.md).
+    annotations:
+      - id: 1ea274
+        created: 2026-12-19T18:45:49.471Z
+        text: A note on a catalog entry, here a role. The other roles carry none.
   # bare: neither optional field
   - id: builder
     name: Builder
@@ -92,6 +96,14 @@ events:
     description: An event carrying a description, kept to one plain sentence.
     refs:
       - https://example.invalid/where-the-event-is-seen
+    annotations:
+      - id: 66cbec
+        created: 2026-12-19T18:45:49.487Z
+        text: A note on an event entry.
   # bare: no description
   - id: bare-event
     name: Bare Event
+annotations:
+  - id: f90d5e
+    created: 2026-12-19T18:45:49.459Z
+    text: A note on the whole document. Annotate mode marks the masthead title for it; no figure draws it.

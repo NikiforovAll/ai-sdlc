@@ -4,6 +4,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { processSchema } from '../src/lib/schema.ts';
+import { auditAnnotations } from '../src/lib/annotations.ts';
 import { address, formatProblem, loadTeam, validateFile } from '../src/lib/load.ts';
 
 export { address };
@@ -39,7 +40,12 @@ export async function checkTeam(teamDir) {
     docs.push({ id: f.replace(/\.yaml$/, ''), file, data });
   }
 
-  return { problems, team, docs, fileOf };
+  // A note id used twice, or a list on a node that holds none, loses a note
+  // without failing any one file's schema — so it is a fault here, not in `status`.
+  const notes = await auditAnnotations(teamDir);
+  problems.push(...notes.problems);
+
+  return { problems, team, docs, fileOf, notes };
 }
 
 export function reportProblems(problems) {

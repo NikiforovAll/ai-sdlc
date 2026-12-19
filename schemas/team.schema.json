@@ -33,6 +33,50 @@
       ],
       "description": "Where the thing lives: a bare URL, or `{ name, url }` when the author has a better name for it than its address."
     },
+    "annotation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]{6}$",
+          "description": "Minted by the tool that wrote the note."
+        },
+        "created": {
+          "type": "string",
+          "description": "When the note was written, as an ISO timestamp."
+        },
+        "by": {
+          "type": "string",
+          "description": "Who wrote the note — a name, or `agent`. Absent for a note written on the page."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "question"
+          ],
+          "description": "`question` when the note asks a person something and waits for the answer. Absent means open."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "The note itself. Quote it, or write it as a `|-` block."
+        },
+        "about": {
+          "type": "string",
+          "pattern": "^(team|(activity|artifact|event|harness|process|role|tool):[a-z0-9][a-z0-9-]*)$",
+          "description": "The entry this note is about when that is not the node it sits on, as `kind:id`."
+        }
+      },
+      "required": [
+        "id",
+        "created",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "An open note a reader left on this node. Not drawn by any figure; removed when it is dealt with."
+    },
     "entry": {
       "type": "object",
       "properties": {
@@ -53,6 +97,13 @@
             "$ref": "#/$defs/ref"
           },
           "description": "Links to where this lives — one meaning wherever the field appears."
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          },
+          "description": "Open notes readers left on this node."
         }
       },
       "required": [
@@ -75,6 +126,9 @@
         },
         "refs": {
           "$ref": "#/$defs/entry/properties/refs"
+        },
+        "annotations": {
+          "$ref": "#/$defs/entry/properties/annotations"
         },
         "note": {
           "type": "string",
@@ -199,6 +253,9 @@
         },
         "refs": {
           "$ref": "#/$defs/entry/properties/refs"
+        },
+        "annotations": {
+          "$ref": "#/$defs/entry/properties/annotations"
         }
       },
       "required": [
@@ -264,6 +321,9 @@
         "refs": {
           "$ref": "#/$defs/entry/properties/refs"
         },
+        "annotations": {
+          "$ref": "#/$defs/entry/properties/annotations"
+        },
         "activities": {
           "type": "array",
           "items": {
@@ -303,6 +363,9 @@
         },
         "refs": {
           "$ref": "#/$defs/entry/properties/refs"
+        },
+        "annotations": {
+          "$ref": "#/$defs/entry/properties/annotations"
         },
         "version": {
           "type": "string",
