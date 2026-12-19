@@ -231,7 +231,7 @@ const idleCells = steps.flatMap((s) =>
     <span class="tab">FLOW</span>
     <span class="module__title">Who Hands What to Whom</span>
     <span class="fig__scrollhint" aria-hidden="true">scroll →</span>
-    <span class="module__meta">columns = steps in order, not time · select a card to light its handoffs</span>
+    <span class="module__meta">Columns = steps in order, not time · select a card to light its handoffs</span>
   </div>
   <div class="fig__scroll">
     <div class="fig__canvas" data-flow style={`min-width:${width}px;height:${height}px;--gutter:${GUTTER}px`}>
@@ -379,20 +379,6 @@ const idleCells = steps.flatMap((s) =>
                 ▸ {kids} INSIDE
               </button>
             )}
-            {kids > 0 && (
-              <div
-                class="fig__inset"
-                data-subflow-panel={p.activity.id}
-                data-roles={p.activity.roles.join(' ')}
-                hidden
-              >
-                <div class="fig__inset-head">
-                  <span class="fig__inset-title">SUB-PROCESS — {p.activity.name}</span>
-                  <span class="fig__inset-meta">same lanes, inside {team.stages.find((s) => s.id === p.activity.stage)?.name}</span>
-                </div>
-                <SubFlow team={team} activities={p.activity.activities!} />
-              </div>
-            )}
           </div>
         );
       })}
@@ -413,6 +399,26 @@ const idleCells = steps.flatMap((s) =>
       ))}
     </div>
   </div>
+
+  {/* A sub-process opens here, under the canvas, and not beside its card: the
+      canvas places every lane, card and edge at build time, so a panel inside it
+      would have to cover the cards below it. */}
+  {d.placed
+    .filter((p) => (p.activity.activities?.length ?? 0) > 0)
+    .map((p) => (
+      <div
+        class="fig__inset"
+        data-subflow-panel={p.activity.id}
+        data-roles={p.activity.roles.join(' ')}
+        hidden
+      >
+        <div class="fig__inset-head">
+          <span class="fig__inset-title">SUB-PROCESS — {p.activity.name}</span>
+          <span class="fig__inset-meta">same lanes, inside {team.stages.find((s) => s.id === p.activity.stage)?.name}</span>
+        </div>
+        <SubFlow team={team} activities={p.activity.activities!} />
+      </div>
+    ))}
 
   {team.constraint && (
     <p class="fig__note note-panel" tabindex="0" data-roles={team.roles.map((r) => r.id).join(' ')}>
@@ -508,7 +514,7 @@ const idleCells = steps.flatMap((s) =>
     line-height: 12px;
     color: var(--sub);
   }
-  /* Card, expand toggle, and inset stack in flow inside one placed box — a name
+  /* Card and expand toggle stack in flow inside one placed box — a name
      that wraps to a third line pushes the toggle down instead of colliding with it. */
   .fig__node {
     position: absolute;
@@ -648,22 +654,16 @@ const idleCells = steps.flatMap((s) =>
   .fig__expand[aria-expanded='true'] {
     color: var(--ink);
   }
+  .fig__node:has(.fig__expand[aria-expanded='true']) .fig__act {
+    border-bottom-width: 3px;
+  }
   .fig__inset {
-    position: absolute;
-    left: 0;
-    top: 100%;
-    margin-top: 2px;
-    z-index: 6;
     background: var(--white);
-    border: 1px solid var(--ink);
-    /* white halo separates the overlay from occluded lane content beneath it */
-    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.94);
+    border-top: 1px solid var(--ink);
     padding: 8px 10px 6px;
-    min-width: 420px;
-    max-width: 720px;
     /* The inset holds one grid whose columns cannot shrink below their minimum, so
-       a sub-process wide enough to pass the cap would otherwise draw its last steps
-       outside the panel, over the lanes behind it. Scroll instead of spill. */
+       a sub-process wider than the module would otherwise draw its last steps
+       outside it. Scroll instead of spill. */
     overflow-x: auto;
     transition: opacity 0.28s var(--ease-out);
   }

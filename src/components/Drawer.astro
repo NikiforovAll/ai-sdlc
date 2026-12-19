@@ -76,7 +76,7 @@ const recsOfEvent = (ev: string) =>
           <h3 class="drawer__name drawer__name--doc">{process.name}</h3>
         </div>
         <div class="drawer__chips">
-          <span class="chip chip--inverse">{process.activities} ACTIVITIES</span>
+          <span class="chip">{process.activities} ACTIVITIES</span>
           <span class="chip">{process.stages} STAGES</span>
         </div>
 
@@ -113,7 +113,7 @@ const recsOfEvent = (ev: string) =>
           <h3 class="drawer__name">{a.name}</h3>
         </div>
         <div class="drawer__chips">
-          <span class="chip chip--inverse">{stageName(stage)}</span>
+          <span class="chip">{stageName(stage)}</span>
           {a.roles.map((r) => (
             <button class="chip chip--link" data-detail-key={`role:${r}`}>{roleName(r)}</button>
           ))}
@@ -295,7 +295,7 @@ const recsOfEvent = (ev: string) =>
           <h3 class="drawer__name">{s.name}</h3>
         </div>
         <div class="drawer__chips">
-          <button class="chip chip--inverse chip--link" data-detail-key={`harness:${s.harness}`}>{harnessName(s.harness)}</button>
+          <button class="chip chip--link" data-detail-key={`harness:${s.harness}`}>{harnessName(s.harness)}</button>
           {[...new Set(uses.flatMap((u) => u.activity.roles))].map((r) => (
             <button class="chip chip--link" data-detail-key={`role:${r}`}>{roleName(r)}</button>
           ))}
@@ -346,7 +346,7 @@ const recsOfEvent = (ev: string) =>
             <h3 class="drawer__name">{art.name}</h3>
           </div>
           <div class="drawer__chips">
-            <span class="chip chip--inverse">ARTIFACT</span>
+            <span class="chip">ARTIFACT</span>
             {isConstraint && <span class="chip">① THE CONSTRAINT</span>}
           </div>
           {descriptions.has(`artifact:${art.id}`) && (
@@ -400,7 +400,7 @@ const recsOfEvent = (ev: string) =>
             <h3 class="drawer__name">{r.name}</h3>
           </div>
           <div class="drawer__chips">
-            <span class="chip chip--inverse">ROLE</span>
+            <span class="chip">ROLE</span>
             <span class="chip">{owned.length} ACTIVITIES</span>
             <span class="chip">{filled.length} FILLED</span>
           </div>
@@ -441,7 +441,7 @@ const recsOfEvent = (ev: string) =>
             <h3 class="drawer__name">{h.name}</h3>
           </div>
           <div class="drawer__chips">
-            <span class="chip chip--inverse">HARNESS</span>
+            <span class="chip">HARNESS</span>
             <span class="chip">{inside.length} TOOLS</span>
           </div>
           {h.note && <p class="drawer__why">{h.note}</p>}
@@ -478,7 +478,7 @@ const recsOfEvent = (ev: string) =>
             <h3 class="drawer__name">{ev.name}</h3>
           </div>
           <div class="drawer__chips">
-            <span class="chip chip--inverse">EVENT</span>
+            <span class="chip">EVENT</span>
             <span class="chip">{moments.length} RECOMMENDATIONS</span>
           </div>
           {descriptions.has(`event:${ev.id}`) && (

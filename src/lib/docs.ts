@@ -280,7 +280,7 @@ export async function overviewModel(): Promise<OverviewModel> {
     stats: [
       { n: procs.length, label: 'Processes' },
       { n: team.roles.length, label: 'Roles' },
-      { n: totalActivities, label: 'Activities · all' },
+      { n: totalActivities, label: 'Activities · all processes' },
       { n: team.artifacts.length, label: 'Artifacts' },
       { n: team.harnesses.length, label: 'Harnesses' },
       { n: team.tools.length, label: 'Tools' },
@@ -313,6 +313,10 @@ export function roleDimCss(roles: { id: string }[]): string {
       (r) =>
         `main[data-role="${r.id}"] [data-roles]:not([data-roles~="${r.id}"]){opacity:.22;}` +
         `main[data-role="${r.id}"] button[data-roles]:not([data-roles~="${r.id}"]){pointer-events:none;}` +
+        // A row outside the lens keeps its role name readable: the name is how the reader finds the row again.
+        `main[data-role="${r.id}"] :is(tr,.fig__lane,.subflow__row)[data-roles]:not([data-roles~="${r.id}"]){opacity:1;}` +
+        `main[data-role="${r.id}"] :is(tr,.fig__lane,.subflow__row)[data-roles]:not([data-roles~="${r.id}"]) :is(td,.grid__role-note,.fig__lane-note,.subflow__cell){opacity:.22;}` +
+        `main[data-role="${r.id}"] :is(tr,.fig__lane,.subflow__row)[data-roles]:not([data-roles~="${r.id}"]) :is(.grid__role-name,.fig__lane-name,.subflow__role){color:var(--sub);}` +
         // Playbook is a per-role reading surface: non-matching roles collapse to a ghost pane instead of dimming.
         `main[data-role="${r.id}"] .pb__role:not([data-roles~="${r.id}"]) > :not(.pb__ghost){display:none;}` +
         `main[data-role="${r.id}"] .pb__role:not([data-roles~="${r.id}"]) .pb__ghost{display:flex;}` +

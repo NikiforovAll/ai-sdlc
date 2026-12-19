@@ -501,7 +501,7 @@ const views = [
 
     // Sub-process expand/collapse
     for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-expand]')) {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
         const id = btn.dataset.expand!;
         const panel = btn.parentElement?.querySelector<HTMLElement>(`[data-subflow-panel="${CSS.escape(id)}"]`)
           ?? root.querySelector<HTMLElement>(`[data-subflow-panel="${CSS.escape(id)}"]`);
@@ -510,6 +510,9 @@ const views = [
         panel.hidden = !open;
         btn.setAttribute('aria-expanded', String(open));
         btn.textContent = btn.textContent!.replace(open ? '▸' : '▾', open ? '▾' : '▸');
+        // The flow's panel opens under the canvas, which can be below the fold. A
+        // scripted click is on its way to a node inside and scrolls to that instead.
+        if (open && e.isTrusted) panel.scrollIntoView({ block: 'nearest' });
       });
     }
   };

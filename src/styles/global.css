@@ -336,11 +336,6 @@ ol {
   border-color: var(--accent);
   color: var(--accent);
 }
-.chip--inverse.chip--link:hover,
-.chip--inverse.chip--link:focus-visible {
-  color: var(--accent-on-ink);
-  border-color: var(--accent-on-ink);
-}
 
 /* The voice of "there is more behind this mark": a panel that opens from a mark
    the reader is already looking at. Ink ground so it reads as an overlay rather
@@ -537,10 +532,8 @@ ol {
 
 .module__meta {
   margin-left: auto;
-  font-size: var(--micro);
-  letter-spacing: 0.06em;
+  font-size: var(--label);
   color: var(--sub);
-  text-transform: uppercase;
 }
 
 /* ---- page chrome: shared by the document page and every process page ---- */

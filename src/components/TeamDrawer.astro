@@ -52,7 +52,7 @@ const openPanels = [
     <div class="tdrawer__panel" data-detail="__team" data-title="Team Document">
       <h3 class="tdrawer__name">{team.name}</h3>
       <div class="tdrawer__chips">
-        <span class="chip chip--inverse">VERSION {team.version}</span>
+        <span class="chip">VERSION {team.version}</span>
         <span class:list={['chip', { 'tdrawer__chip-living': team.status === 'living' }]}>
           {team.status.toUpperCase()}
         </span>
@@ -82,7 +82,7 @@ const openPanels = [
       <div class="tdrawer__panel" data-detail={`role:${r.id}`} data-title="Role" hidden>
         <h3 class="tdrawer__name">{r.name}</h3>
         <div class="tdrawer__chips">
-          <span class="chip chip--inverse">ROLE</span>
+          <span class="chip">ROLE</span>
           <span class="chip">{r.id}</span>
         </div>
         {r.note && <p class="tdrawer__prose">{r.note}</p>}
@@ -131,7 +131,7 @@ const openPanels = [
         <div class="tdrawer__panel" data-detail={`harness:${h.id}`} data-title="Harness" hidden>
           <h3 class="tdrawer__name">{h.name}</h3>
           <div class="tdrawer__chips">
-            <span class="chip chip--inverse">HARNESS</span>
+            <span class="chip">HARNESS</span>
             <span class="chip">{owned.length} TOOLS</span>
           </div>
           {h.note && <p class="tdrawer__prose">{h.note}</p>}
@@ -168,7 +168,7 @@ const openPanels = [
       <div class="tdrawer__panel" data-detail={`tool:${s.id}`} data-title="Tool" hidden>
         <h3 class="tdrawer__name">{s.name}</h3>
         <div class="tdrawer__chips">
-          <button type="button" class="chip chip--inverse chip--link" data-detail-key={`harness:${s.harness}`}>
+          <button type="button" class="chip chip--link" data-detail-key={`harness:${s.harness}`}>
             {harnessName(s.harness)}
           </button>
           <span class="chip">{s.kind}</span>
@@ -194,7 +194,7 @@ const openPanels = [
       <div class="tdrawer__panel" data-detail={`artifact:${a.id}`} data-title="Artifact" hidden>
         <h3 class="tdrawer__name">{a.name}</h3>
         <div class="tdrawer__chips">
-          <span class="chip chip--inverse">ARTIFACT</span>
+          <span class="chip">ARTIFACT</span>
           <span class="chip">{a.id}</span>
         </div>
         {descriptions.has(`artifact:${a.id}`) && (
@@ -216,7 +216,7 @@ const openPanels = [
       <div class="tdrawer__panel" data-detail={`event:${e.id}`} data-title="Event" hidden>
         <h3 class="tdrawer__name">{e.name}</h3>
         <div class="tdrawer__chips">
-          <span class="chip chip--inverse">EVENT</span>
+          <span class="chip">EVENT</span>
           <span class="chip">{e.id}</span>
         </div>
         {descriptions.has(`event:${e.id}`) && (

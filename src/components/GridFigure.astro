@@ -17,7 +17,7 @@ const cell = (roleId: string, stageId: string) =>
     <span class="tab">GRID</span>
     <span class="module__title">Capability Slots by Stage × Role</span>
     <span class="grid__scrollhint" aria-hidden="true">scroll →</span>
-    <span class="module__meta">dashed = open slot · indented = inside the slot above · no tool line = hand work</span>
+    <span class="module__meta">Dashed = open slot · indented = inside the slot above · no tool line = hand work</span>
   </div>
   <div class="grid__scroll">
     <table class="grid__table">
@@ -146,7 +146,8 @@ const cell = (roleId: string, stageId: string) =>
       display: inline;
     }
   }
-  tr[data-roles] {
+  tr[data-roles] > td,
+  .grid__role-note {
     transition: opacity 0.28s var(--ease-out);
   }
 </style>
