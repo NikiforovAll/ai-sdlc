@@ -111,7 +111,8 @@ const openPanels = [
                   </a>
                   <span class="tdrawer__via">
                     {[w.process, w.stage].filter(Boolean).join(' · ')}
-                    {w.level ? ` · ${LEVEL_LABELS[w.level]}` : w.open ? ' · open slot' : ''}
+                    {w.level ? ` · ${LEVEL_LABELS[w.level]}` : w.open ? ' · ' : ''}
+                    {!w.level && w.open && <span class="tdrawer__open">OPEN SLOT</span>}
                   </span>
                 </li>
               ))}
@@ -483,6 +484,11 @@ const openPanels = [
     margin-left: 7px;
     font-size: var(--label);
     color: var(--sub);
+  }
+  .tdrawer__open {
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
   }
   /* Every row carries an underlined door, so the 4px the shelf lists use puts the
      rule of one line against the descenders of the next. */

@@ -133,6 +133,33 @@ const echoes = d.placed.flatMap((p) =>
 const bezier = (t: number, a: number, c1: number, c2: number, b: number) =>
   (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t ** 2 * c2 + t ** 3 * b;
 
+const LABEL_H = 18;
+const LABEL_CLEAR = 3;
+const LABEL_T = [0.5, 0.4, 0.6, 0.3, 0.7];
+const labelW = (e: { artifact: string; constraint?: boolean }) =>
+  nameOf(team.artifacts, e.artifact).length * 5.4 + 12 + (e.constraint ? 13 : 0);
+const boxes = [
+  ...[...pos.values()].map(({ x, y }) => ({ x, y, w: NODEW, h: NODEH_MAX })),
+  ...echoes.map(({ x, y }) => ({ x, y, w: NODEW, h: ECHOH })),
+];
+// Labels that share one point are left to the row stack below, so only a label
+// centred somewhere else counts as an obstacle.
+const placedLabels: { cx: number; cy: number; w: number }[] = [];
+const labelClear = (c: { x: number; y: number }, w: number) =>
+  boxes.every(
+    (b) =>
+      c.x + w / 2 + LABEL_CLEAR <= b.x ||
+      c.x - w / 2 - LABEL_CLEAR >= b.x + b.w ||
+      c.y + LABEL_H / 2 + LABEL_CLEAR <= b.y ||
+      c.y - LABEL_H / 2 - LABEL_CLEAR >= b.y + b.h
+  ) &&
+  placedLabels.every(
+    (l) =>
+      (Math.abs(l.cx - c.x) < 1 && Math.abs(l.cy - c.y) < 1) ||
+      Math.abs(l.cx - c.x) >= (l.w + w) / 2 + LABEL_CLEAR ||
+      Math.abs(l.cy - c.y) >= LABEL_H + LABEL_CLEAR
+  );
+
 const paths0 = d.edges.map((e) => {
   const a = pos.get(e.from)!;
   const b = pos.get(e.to)!;
@@ -141,12 +168,15 @@ const paths0 = d.edges.map((e) => {
   const x2 = b.x;
   const y2 = b.cy;
   const mx = (x1 + x2) / 2;
-  const t = 0.5;
+  const at = (t: number) => ({ x: bezier(t, x1, mx, mx, x2), y: bezier(t, y1, y1, y2, y2) });
+  const w = labelW(e);
+  const label = at(LABEL_T.find((t) => labelClear(at(t), w)) ?? 0.5);
+  if (e.handoff) placedLabels.push({ cx: label.x, cy: label.y, w });
   return {
     ...e,
     d: `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`,
-    mx: bezier(t, x1, mx, mx, x2),
-    my: bezier(t, y1, y1, y2, y2),
+    mx: label.x,
+    my: label.y,
     roles: [...new Set([...team.activities.find((t2) => t2.id === e.from)!.roles, ...team.activities.find((t2) => t2.id === e.to)!.roles])].join(' '),
   };
 });
@@ -201,7 +231,7 @@ const idleCells = steps.flatMap((s) =>
     <span class="tab">FLOW</span>
     <span class="module__title">Who Hands What to Whom</span>
     <span class="fig__scrollhint" aria-hidden="true">scroll →</span>
-    <span class="module__meta">columns are steps · topological · ordinal, not time · stage sits on the box · select a card to light what it hands over</span>
+    <span class="module__meta">columns = steps in order, not time · select a card to light its handoffs</span>
   </div>
   <div class="fig__scroll">
     <div class="fig__canvas" data-flow style={`min-width:${width}px;height:${height}px;--gutter:${GUTTER}px`}>

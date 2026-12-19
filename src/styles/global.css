@@ -377,8 +377,8 @@ ol {
    — this is the hit area and the mark, nothing else — so the gesture has one owner
    rather than one per place a countable thing turns out to be reachable. */
 .num-go {
-  --num-go-mark: var(--label);
-  --num-go-mark-line: 14px;
+  --num-go-mark: var(--title);
+  --num-go-mark-line: 20px;
   display: inline-flex;
   align-items: flex-start;
   gap: 3px;
@@ -452,8 +452,11 @@ ol {
   color: var(--muted);
 }
 .prose-md code {
+  font-family: inherit;
+  font-weight: 400;
   font-size: var(--body);
   background: var(--washi);
+  border: 1px solid var(--muted);
   padding: 0 3px;
 }
 .prose-md a {
@@ -606,6 +609,18 @@ main {
   flex: none;
   width: 14px;
   height: 14px;
+}
+
+/* How many notes the folder holds, on the switch that shows them. Ink, where
+   the word is sub gray: the word is always there and the number is news. */
+.mast__mark-count {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.mast__mark-count::before {
+  content: '· ';
+  color: var(--muted);
 }
 
 /* Narrow: the strip keeps its glyphs and drops its words. */

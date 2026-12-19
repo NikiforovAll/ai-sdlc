@@ -17,7 +17,7 @@ const cell = (roleId: string, stageId: string) =>
     <span class="tab">GRID</span>
     <span class="module__title">Capability Slots by Stage × Role</span>
     <span class="grid__scrollhint" aria-hidden="true">scroll →</span>
-    <span class="module__meta">dashed = a slot the team has declared open · indented = a slot inside the one above · no line = work they do themselves</span>
+    <span class="module__meta">dashed = open slot · indented = inside the slot above · no tool line = hand work</span>
   </div>
   <div class="grid__scroll">
     <table class="grid__table">
@@ -124,6 +124,7 @@ const cell = (roleId: string, stageId: string) =>
     line-height: 12px;
     color: var(--sub);
     font-weight: 400;
+    text-wrap: pretty;
   }
   .grid__cell {
     padding: 6px;

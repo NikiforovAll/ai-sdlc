@@ -110,6 +110,7 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
         <div class="module__head">
           <span class="tab">CATALOG</span>
           <span class="module__title">Roles</span>
+          <span class="module__meta">open a role to read what it owns</span>
         </div>
         <ul class="rows rows--stack">
           {team.roles.map((r) => (
@@ -122,7 +123,7 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
                   uses={roleUse.get(r.id) ?? []}
                   empty="no activities yet"
                   inline={inline}
-                  lead={`${roleActs.get(r.id) ?? 0} act`}
+                  lead={`${roleActs.get(r.id) ?? 0} ${roleActs.get(r.id) === 1 ? 'activity' : 'activities'}`}
                   leadClass="row__count"
                 />
               </span>
@@ -243,11 +244,13 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     padding: 14px 16px 16px;
     border-left: 1px solid var(--line);
     border-top: 1px solid var(--line);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    row-gap: 8px;
   }
   .proc__link {
+    grid-row: 1;
     display: flex;
     align-items: baseline;
     gap: 10px;
@@ -279,12 +282,14 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     color: var(--accent);
   }
   .proc__desc {
+    grid-row: 2;
     font-size: var(--body);
     line-height: 17px;
     color: var(--sub);
     max-width: 56ch;
   }
   .proc__stages {
+    grid-row: 3;
     display: flex;
     align-items: center;
     gap: 5px;
@@ -304,6 +309,7 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     font-weight: 400;
   }
   .proc__nums {
+    grid-row: 4;
     display: flex;
     border-top: 1px solid var(--line);
     margin-top: 2px;
@@ -321,8 +327,8 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
   }
   /* The same door the masthead figure draws, sized to the card's smaller number. */
   .proc__open-go {
-    --num-go-mark: var(--micro);
-    --num-go-mark-line: 11px;
+    --num-go-mark: var(--prose);
+    --num-go-mark-line: 14px;
   }
   .proc__nums dt {
     font-size: var(--micro);
@@ -334,6 +340,8 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
      measure holds it in instead of a filled band running the whole width, which
      at this width read as more important than the numbers above it. */
   .proc__constraint {
+    grid-row: 5;
+    align-self: start;
     display: block;
     max-width: 64ch;
     margin-top: 2px;
@@ -446,6 +454,19 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
     margin: -1px 0 0 -1px;
   }
+  /* A last row the entries do not fill leaves a cell nobody draws, so its
+     neighbours close it: every entry rules its own bottom, on the line the row
+     below draws its top, and the last entry rules its own right side. In a full
+     row both land on the module's border, the way the container's pull does on
+     the left. */
+  .rows > .row {
+    border-bottom: 1px solid var(--line);
+    margin-bottom: -1px;
+  }
+  .rows > .row:last-child {
+    border-right: 1px solid var(--line);
+    margin-right: -1px;
+  }
   /* Artifacts are a name, an id and a usage tag — one line, so they pack tighter. */
   .rows--tight {
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
@@ -459,8 +480,15 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   }
   .rows--stack .row {
-    display: block;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 0;
     padding: 9px 10px 10px;
+  }
+  .rows--stack .row__use {
+    margin: auto 0 0;
+    padding-top: 2px;
   }
   /* The kicker recedes by case and tracking, not by a lighter gray: at 9px on
      white the muted step is 2.85:1, and this id is the key the YAML and the lens

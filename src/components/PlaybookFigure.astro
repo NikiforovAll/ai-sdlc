@@ -45,7 +45,7 @@ const rows = team.roles.map((role) => {
   <div class="module__head">
     <span class="tab">PLAYBOOK</span>
     <span class="module__title">Harness + Tooling by Role</span>
-    <span class="module__meta">select a role above · tooling fires on events, not just process position</span>
+    <span class="module__meta">ink border = tool to reach for · hairline + chip = fills a slot · bolt = fires on an event</span>
   </div>
 
   {rows.map(({ role, tools, fills, harnesses }) => (
@@ -86,8 +86,8 @@ const rows = team.roles.map((role) => {
                       {w.event && (
                         <svg class="pb__bolt" viewBox="0 0 8 10" aria-hidden="true"><path d="M4.6 0 1 5.6h2.3L2.7 10 7 4.2H4.4Z" fill="currentColor" /></svg>
                       )}
-                      {w.event ? `${eventName(w.event)} · ` : ''}
-                      during {w.activity}
+                      {w.event ? eventName(w.event) : `during ${w.activity}`}
+                      {w.event && <span class="pb__during">during {w.activity}</span>}
                     </span>
                   ))}
                 </button>
@@ -175,12 +175,14 @@ const rows = team.roles.map((role) => {
   .pb__harness {
     border: 1px solid var(--line);
     padding: 8px;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    align-content: start;
     gap: 6px;
     background: var(--white);
   }
   .pb__harnesshead {
+    grid-column: 1 / -1;
     border-bottom: 1px solid var(--line);
     padding-bottom: 5px;
     display: flex;
@@ -238,10 +240,10 @@ const rows = team.roles.map((role) => {
   .pb__itemname {
     font-size: 11px;
     font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
   }
   .pb__itemsub {
     font-size: var(--micro);
@@ -252,10 +254,16 @@ const rows = team.roles.map((role) => {
     font-size: var(--micro);
     color: var(--sub);
     letter-spacing: 0.03em;
+    text-wrap: balance;
   }
   .pb__when--event {
     color: var(--accent);
     font-weight: 700;
+  }
+  .pb__during {
+    display: block;
+    color: var(--sub);
+    font-weight: 400;
   }
   .pb__bolt {
     width: 7px;

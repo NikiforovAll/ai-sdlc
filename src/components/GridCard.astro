@@ -49,12 +49,12 @@ const tool = fillTool(team, act);
   .gcard {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 3px;
     width: 100%;
     text-align: left;
     background: var(--white);
     border: 1px solid var(--ink);
-    padding: 7px 8px;
+    padding: 5px 8px;
     transition: background 0.12s ease-out, color 0.12s ease-out,
       border-color 0.12s ease-out, opacity 0.16s ease-out;
   }
@@ -113,9 +113,9 @@ const tool = fillTool(team, act);
   }
   .gcard__fill {
     display: flex;
-    align-items: center;
-    gap: 5px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
   }
   .gcard__tool {
     font-size: var(--micro);
