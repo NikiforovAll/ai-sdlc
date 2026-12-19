@@ -17,7 +17,19 @@ Read the relevant one before changing the model or the look, rather than re-deri
 
 ## Design invariants
 
-`DESIGN.md` is the full world. These five are the ones that get broken:
+`DESIGN.md` is the full world, and it states each hard limit as a named rule: a paragraph that opens with the bold name. A visual change that touches one of these reads that rule in `DESIGN.md` first — the names are here, the rules are only there:
+
+- Green Is A Signal
+- Ink Inversion
+- Selection Mark
+- Strict Scale
+- Uppercase Structure
+- Wide-Display Zoom
+- Ordinal-Not-Time
+- Shadowless
+- Semantic Texture
+
+`npm test` fails when this list and the named rules in `DESIGN.md` differ.
 
 ## One team renders per run
 
@@ -29,7 +41,7 @@ The team is several files read as one document: `team.yaml` plus a file per shar
 
 ## Verifying a change
 
-`npx astro build` is the gate. There is no test suite and no linter, so a clean build reporting the expected page count (5 for the reference team, 3 for a folder from `ai-sdlc new`) is the evidence that a change holds. `node bin/ai-sdlc.mjs check <team-dir>` validates YAML alone, without booting Astro.
+`npx astro build` is the gate. There is no linter and nothing tests the rendering, so a clean build reporting the expected page count (5 for the reference team, 3 for a folder from `ai-sdlc new`) is the evidence that a change holds. `npm test` runs the unit tests in `test/` (`node --test`, no dependencies): they cover the code a build cannot fail on — the team merge in `src/lib/load.ts`, the link grammar in `src/lib/url-state.ts` and the note filter in `src/lib/annotations.ts`. A rule that lives in a `src/lib` module gets its test there, not in a component. `node bin/ai-sdlc.mjs check <team-dir>` validates YAML alone, without booting Astro.
 
 Two teams ship with the repo, and a rendering change is not verified until both hold. `examples/reference` is the realistic document — five roles, three processes, prose at the lengths a real team writes. It ships inside the package and is what `ai-sdlc example` serves, so it is a public surface: a coach reads it to learn what a finished document looks like. `fixtures/coverage` is the opposite — every schema field present once and every optional field absent once, so the branches `reference` happens to fill are still drawn somewhere. `npm run dev:coverage` serves it (2 processes, 4 pages), `npm run check:coverage` validates it. A new schema field belongs in `fixtures/coverage` the same commit it enters `schema.ts`.
 

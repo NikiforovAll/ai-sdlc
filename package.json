@@ -1,7 +1,7 @@
 {
   "name": "ai-sdlc",
   "type": "module",
-  "version": "0.0.1",
+  "version": "0.3.0",
   "private": true,
   "engines": {
     "node": ">=22.18"
@@ -19,6 +19,7 @@
     "dev:coverage": "node bin/ai-sdlc.mjs serve fixtures/coverage",
     "export": "node bin/ai-sdlc.mjs export examples/reference --out _exports/reference.html",
     "export:coverage": "node bin/ai-sdlc.mjs export fixtures/coverage --out _exports/coverage.html",
+    "test": "node --test \"test/*.test.mjs\"",
     "schemas": "node bin/gen-schemas.mjs",
     "schemas:check": "node bin/gen-schemas.mjs --check"
   },

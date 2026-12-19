@@ -35,6 +35,9 @@ jobs:
       - name: Validate the coverage fixture
         run: npm run check:coverage
 
+      - name: Unit tests
+        run: npm test
+
       # The real gate — there is no test suite, so a clean build reporting the
       # expected page count is the evidence.
       - name: Build the reference team
