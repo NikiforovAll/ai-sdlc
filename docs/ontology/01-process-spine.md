@@ -57,7 +57,7 @@ processes:
     activities: [...]
 ```
 
-**How it renders.** A process switcher beside the view tabs; FLOW, GRID, and PLAYBOOK all scope to the selected process. A process carries the same `note` / `description` pair the team does: the `note` is the caption under its name in the overview's process index and the page's `<meta>`, and the `description` is markdown, rendered in the drawer that opens from the masthead — the one place a process has room to say what it assumes and why its stages are in that order.
+**How it renders.** A process switcher beside the view tabs; FLOW, GRID, and PLAYBOOK all scope to the selected process. A process carries the same `note` / `description` pair the team does: the `note` is the caption under its name in the overview's process index and the page's `<meta>`, and the `description` is markdown, rendered in the drawer that opens from the masthead — the one place a process has room to say what it assumes and why its stages are in that order. One more optional field serves the reader who is looking for the right process. `group` names the heading the card sits under: processes that name the same group sit together, the groups sort by name, and a process with no group goes last under OTHER. A team where no process names a group has no headings.
 
 **Invariants & non-meanings.**
 - Processes are independent: there is no cross-process flow, and nothing in one process orders or gates another.

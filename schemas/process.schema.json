@@ -362,6 +362,10 @@
           "type": "string",
           "description": "The one line the process index prints and the page hands to `<meta>`."
         },
+        "group": {
+          "type": "string",
+          "description": "The heading this process sits under in the process index. Processes that name the same group sit together."
+        },
         "description": {
           "type": "string",
           "description": "Markdown the drawer renders: what this process assumes and how it wants to be read."

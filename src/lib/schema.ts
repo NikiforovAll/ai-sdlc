@@ -299,6 +299,7 @@ export const catalogFileSchemas = Object.fromEntries(
 export const processSchema = z.object({
   name: z.string().describe('One named way work flows through this team. The file name is the process id.'),
   note: z.string().optional().describe('The one line the process index prints and the page hands to `<meta>`.'),
+  group: z.string().optional().describe('The heading this process sits under in the process index. Processes that name the same group sit together.'),
   description: z.string().optional().describe('Markdown the drawer renders: what this process assumes and how it wants to be read.'),
   refs,
   annotations,

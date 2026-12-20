@@ -7,6 +7,7 @@ import UseList from './UseList.astro';
 import RepoMark from './RepoMark.astro';
 import AnnotateMark from './AnnotateMark.astro';
 import { docPath } from '../lib/docs';
+import { groupProcs } from '../lib/groups';
 import type { OverviewModel } from '../lib/docs';
 
 interface Props {
@@ -19,6 +20,14 @@ const { model, hidden = false, inline = false } = Astro.props;
 const { teamId, team, procs, stats, artifactUse, harnessUse, roleUse, roleActs, toolUse, eventUse } = model;
 
 const docHref = (slug: string) => (inline ? '#' : docPath(slug));
+const groups = groupProcs(procs);
+const shelves = [
+  { n: team.roles.length, label: 'roles' },
+  { n: team.harnesses.length, label: 'harnesses' },
+  { n: team.tools.length, label: 'tools' },
+  { n: team.events.length, label: 'events' },
+  { n: team.artifacts.length, label: 'artifacts' },
+];
 ---
 
 <section class="doc" data-doc="__team" data-doc-kind="overview" hidden={hidden}>
@@ -69,42 +78,57 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
         <span class="module__title">Ways Work Flows Through This Team</span>
         <span class="module__meta">One file each · shared catalogs · open a process to read its figures</span>
       </div>
-      <ul class="procs">
-        {procs.map((p) => (
-          <li class="proc" data-detail-key={`process:${p.slug}`}>
-            <a class="proc__link" href={docHref(p.slug)} data-goto={p.slug}>
-              <span class="proc__name">{p.data.name}</span>
-              <span class="proc__go" aria-hidden="true">→</span>
-            </a>
-            {p.data.note && <p class="proc__desc">{p.data.note}</p>}
-            <ol class="proc__stages">
-              {p.data.stages.map((st) => <li class="proc__stage">{st.name}</li>)}
-            </ol>
-            <dl class="proc__nums">
-              <div><dd>{p.activities}</dd><dt>Activities</dt></div>
-              <div><dd>{p.data.stages.length}</dd><dt>Stages</dt></div>
-              <div>
-                <dd class:list={{ 'proc__open': p.open > 0 }}>
-                  {p.open > 0 ? (
-                    <button type="button" class="num-go proc__open-go" data-detail-key={`open:${p.slug}`} aria-controls="team-drawer">
-                      {p.open}<span class="num-go__mark" aria-hidden="true">▸</span>
-                    </button>
-                  ) : p.open}
-                </dd>
-                <dt>Open slots</dt>
-              </div>
-            </dl>
-            {p.data.constraint && (
-              <p class="proc__constraint">
-                <span class="proc__constraint-mark"><span class="proc__constraint-glyph">①</span> {team.artifacts.find((a) => a.id === p.data.constraint!.artifact)?.name ?? p.data.constraint.artifact} —</span>
-                {p.data.constraint.note}
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
+      {groups.map((g) => (
+        <>
+          {g.name && (
+            <h2 class="procs__group">
+              {g.name}<span class="procs__count">{g.procs.length}</span>
+            </h2>
+          )}
+          <ul class:list={['procs', { 'procs--grouped': g.name }]}>
+            {g.procs.map((p) => (
+              <li class="proc" data-detail-key={`process:${p.slug}`}>
+                <a class="proc__link" href={docHref(p.slug)} data-goto={p.slug}>
+                  <span class="proc__name">{p.data.name}</span>
+                  <span class="proc__go" aria-hidden="true">→</span>
+                </a>
+                {p.data.note && <p class="proc__desc">{p.data.note}</p>}
+                <ol class="proc__stages">
+                  {p.data.stages.map((st) => <li class="proc__stage">{st.name}</li>)}
+                </ol>
+                <dl class="proc__nums">
+                  <div><dd>{p.activities}</dd><dt>Activities</dt></div>
+                  <div><dd>{p.data.stages.length}</dd><dt>Stages</dt></div>
+                  <div>
+                    <dd class:list={{ 'proc__open': p.open > 0 }}>
+                      {p.open > 0 ? (
+                        <button type="button" class="num-go proc__open-go" data-detail-key={`open:${p.slug}`} aria-controls="team-drawer">
+                          {p.open}<span class="num-go__mark" aria-hidden="true">▸</span>
+                        </button>
+                      ) : p.open}
+                    </dd>
+                    <dt>Open slots</dt>
+                  </div>
+                </dl>
+                {p.data.constraint && (
+                  <p class="proc__constraint">
+                    <span class="proc__constraint-mark"><span class="proc__constraint-glyph">①</span> {team.artifacts.find((a) => a.id === p.data.constraint!.artifact)?.name ?? p.data.constraint.artifact} —</span>
+                    {p.data.constraint.note}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
     </section>
 
+    <details class="fold">
+      <summary class="fold__head">
+        <span class="tab">CATALOGS</span>
+        <span class="module__title">What Every Process Borrows</span>
+        <span class="module__meta">{shelves.map((s) => `${s.n} ${s.label}`).join(' · ')}</span>
+      </summary>
     <div class="cats">
       <section class="module cat" aria-label="Roles">
         <div class="module__head">
@@ -226,6 +250,7 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
       </section>
 
     </div>
+    </details>
   </main>
   <TeamDrawer model={model} inline={inline} />
 </section>
@@ -240,10 +265,17 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
     margin: -1px 0 0 -1px;
   }
+  /* Under group headings the tracks stay even when a group is short, so the
+     columns of one group line up with the columns of the next. */
+  .procs--grouped {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
   .proc {
     padding: 14px 16px 16px;
     border-left: 1px solid var(--line);
     border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: -1px;
     display: grid;
     grid-row: span 5;
     grid-template-rows: subgrid;
@@ -256,6 +288,10 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     grid-column: 1;
     justify-self: end;
     align-self: center;
+  }
+  .proc:last-child {
+    border-right: 1px solid var(--line);
+    margin-right: -1px;
   }
   .proc__link {
     grid-row: 1;
@@ -288,6 +324,53 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
   }
   .proc__link:hover .proc__go,
   .proc__link:focus-visible .proc__go {
+    color: var(--accent);
+  }
+  .procs__group {
+    display: flex;
+    align-items: baseline;
+    padding: 5px 8px 4px;
+    background: var(--washi);
+    font-size: var(--micro);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .procs + .procs__group {
+    border-top: 1px solid var(--line);
+  }
+  .procs__count {
+    margin-left: auto;
+    font-weight: 400;
+    color: var(--sub);
+  }
+  .fold__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 6px;
+    background: var(--white);
+    border: 1px solid var(--line);
+    cursor: pointer;
+    list-style: none;
+  }
+  .fold__head::-webkit-details-marker {
+    display: none;
+  }
+  .fold__head::before {
+    content: '▸';
+    width: 10px;
+    font-size: var(--label);
+    color: var(--sub);
+  }
+  .fold[open] > .fold__head::before {
+    content: '▾';
+  }
+  .fold[open] > .fold__head {
+    margin-bottom: 8px;
+  }
+  .fold__head:hover .module__title,
+  .fold__head:focus-visible .module__title {
     color: var(--accent);
   }
   .proc__desc {
@@ -596,13 +679,12 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--sub);
-    white-space: nowrap;
+    line-height: 15px;
   }
   @media (max-width: 860px) {
     .row__use {
       margin-left: 0;
       flex-basis: 100%;
-      white-space: normal;
     }
   }
 </style>

@@ -807,7 +807,9 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
   // drawn under every activity that uses it, so the one inside the note's own
   // chain is preferred over the first one in the markup.
   function nodeFor(anchor: string, above?: string) {
-    const nodes = [...document.querySelectorAll<HTMLElement>(NODES)].filter((el) => anchorOf(el) === anchor && drawn(el));
+    const named = [...document.querySelectorAll<HTMLElement>(NODES)].filter((el) => anchorOf(el) === anchor);
+    if (!named.some(drawn)) named.find((el) => el.closest('details.fold:not([open])'))?.closest('details')?.setAttribute('open', '');
+    const nodes = named.filter(drawn);
     return nodes.find((el) => above && chainAt(el).some((l) => l.anchor === above)) ?? nodes[0] ?? null;
   }
 

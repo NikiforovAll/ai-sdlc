@@ -2,6 +2,7 @@
 # The loaded process: description, constraint, sub-activities two deep, all five
 # rungs of the ladder, and every optional field on a fill and a recommendation.
 name: Main
+group: Loaded
 note: >-
   A process carrying every optional field a process has, so the empty ones in
   `minimal` are the contrast.
