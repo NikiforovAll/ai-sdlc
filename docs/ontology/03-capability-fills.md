@@ -159,7 +159,7 @@ open:
 
 `open:` and `tooling:` are mutually exclusive: a slot is open until something fills it, and stating both fails `check`.
 
-**How it renders.** The dashed border + green stripe over washi, with a green "OPEN SLOT" caption and an empty five-cell gauge (no rung reached) — the loudest visual voice a node can have; the open-slots count is the accented stat in the masthead; the drawer's TOOLING section prints the `need:` text under an OPEN SLOT mark; a role whose PLAYBOOK has no tooling says so and stops there, because a slot is declared per activity and a role is not an activity.
+**How it renders.** The dashed border + green stripe over washi, with a green "OPEN SLOT" caption and an empty five-cell gauge (no rung reached) — the loudest visual voice a node can have; the open-slots count is the accented stat in the masthead and links to a page that lists every open slot, grouped by process or role; the drawer's TOOLING section prints the `need:` text under an OPEN SLOT mark; a role whose PLAYBOOK has no tooling says so and stops there, because a slot is declared per activity and a role is not an activity.
 
 **Invariants & non-meanings.**
 - **Open is declared, never inferred.** An activity with neither `tooling:` nor `open:` is the third state — work the team does itself and has asked for nothing on. It draws plain, with no tooling line at all, and counts as *unclaimed* rather than open.

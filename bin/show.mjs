@@ -20,7 +20,7 @@ function toAnchor(ref, processIds) {
   const here = processIds.includes(doc) ? `process:${doc}` : 'team';
 
   const key = state.open ? tokenToKey(state.open) : null;
-  if (!key || key === '__process' || key === '__open') return { anchor: here };
+  if (!key || key === '__process') return { anchor: here };
   if (key === '__team') return { anchor: 'team' };
   if (key.startsWith('open:')) return { anchor: `process:${key.slice(5)}` };
   const anchor = keyToAnchor(key);

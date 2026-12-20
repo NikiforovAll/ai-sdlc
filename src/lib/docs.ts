@@ -97,10 +97,6 @@ export interface OverviewModel {
   toolReach: Map<string, Reach[]>;
   artifactReach: Map<string, Reach[]>;
   roleReach: Map<string, Reach[]>;
-  /** Flat, not keyed: the open slots are one list the whole team reads, and the
-      count in the masthead is the door to it. The per-process reading is the same
-      rows keyed the way every other panel receives them. */
-  openReach: Reach[];
   openByProc: Map<string, Reach[]>;
   slots: Slot[];
 }
@@ -182,7 +178,6 @@ export async function overviewModel(): Promise<OverviewModel> {
   // The team drawer answers a role the way the process drawer does — the work it
   // owns, one line each — because "which processes" is the summary, not the answer.
   const roleReach = new Map<string, Reach[]>();
-  const openReach: Reach[] = [];
   const openByProc = new Map<string, Reach[]>();
   const slots: Slot[] = [];
   // Unlike `pushUse`, every row is kept: two activities reaching for the same
@@ -246,7 +241,6 @@ export async function overviewModel(): Promise<OverviewModel> {
       }
       if (a.open) {
         const row: Reach = { ...at, kind: 'open', need: a.open.need };
-        openReach.push(row);
         pushReach(openByProc, p.slug, row);
         const consumes = a.consumes ?? [];
         slots.push({
@@ -290,7 +284,6 @@ export async function overviewModel(): Promise<OverviewModel> {
     toolReach,
     artifactReach,
     roleReach,
-    openReach,
     openByProc,
     slots,
     stats: [

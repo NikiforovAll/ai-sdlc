@@ -5,7 +5,6 @@ import { keyToToken, parseHash, tokenToKey } from '../src/lib/url-state.ts';
 const PAIRS = [
   ['process', '__process'],
   ['team', '__team'],
-  ['open-slots', '__open'],
   ['open-slots-feature', 'open:feature'],
   ['tool-ci-workflows', 'tool:ci-workflows'],
   ['artifact-root-cause', 'artifact:root-cause'],

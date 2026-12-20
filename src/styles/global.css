@@ -328,6 +328,7 @@ ol {
    `.chip` sets just above, and the button would outgrow the chips beside it. */
 .chip--link {
   font-family: inherit;
+  text-decoration: none;
   cursor: pointer;
   transition: color 0.14s var(--ease-out), border-color 0.14s var(--ease-out);
 }

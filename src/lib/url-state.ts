@@ -36,7 +36,6 @@ const KINDS = ['tool', 'artifact', 'role', 'harness', 'event'] as const;
 const SINGLETONS: Record<string, string> = {
   process: '__process',
   team: '__team',
-  'open-slots': '__open',
 };
 
 const OPEN_SLOTS = 'open-slots-';

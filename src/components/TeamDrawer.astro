@@ -2,7 +2,8 @@
 import type { OverviewModel } from '../lib/docs';
 import { catalogDescriptions, md } from '../lib/markdown';
 import { LEVEL_LABELS, toolsOfHarness } from '../lib/derive';
-import { useHref } from '../lib/docs';
+import { docPath, useHref } from '../lib/docs';
+import { SLOTS_SLUG } from '../lib/slots';
 import ReachList from './ReachList.astro';
 import UseList from './UseList.astro';
 import RefSection from './RefSection.astro';
@@ -13,7 +14,7 @@ interface Props {
   inline?: boolean;
 }
 const { model, inline = false } = Astro.props;
-const { team, teamId, roleUse, harnessUse, eventUse, toolReach, artifactReach, roleReach, openReach, openByProc, procs } = model;
+const { team, teamId, roleUse, harnessUse, eventUse, toolReach, artifactReach, roleReach, openByProc, procs } = model;
 const harnessNames = new Map(team.harnesses.map((h) => [h.id, h.name]));
 const harnessName = (id: string) => harnessNames.get(id) ?? id;
 const eventNames = new Map(team.events.map((e) => [e.id, e.name]));
@@ -26,15 +27,12 @@ const descriptions = await catalogDescriptions(team);
 const teamProse = team.description ? await md(team.description) : null;
 
 // The only panels not keyed to a catalog entry: an open slot has no id of its own,
-// so the set is read together — once for the team, once per process that has any.
+// so the set is read together, once per process that has any.
 // One list rather than two blocks, so the two readings cannot drift into saying
 // different things about the same rows.
-const openPanels = [
-  { key: '__open', name: 'Open Slots', rows: openReach, all: true },
-  ...procs
-    .filter((p) => p.open > 0)
-    .map((p) => ({ key: `open:${p.slug}`, name: p.data.name, rows: openByProc.get(p.slug) ?? [], all: false })),
-];
+const openPanels = procs
+  .filter((p) => p.open > 0)
+  .map((p) => ({ key: `open:${p.slug}`, name: p.data.name, rows: openByProc.get(p.slug) ?? [] }));
 ---
 
 <!-- `data-drawer` is what anything outside asks "is a drawer over the right
@@ -236,15 +234,9 @@ const openPanels = [
       <div class="tdrawer__panel" data-detail={o.key} data-title="Open Slots" hidden>
         <h3 class="tdrawer__name">{o.name}</h3>
         <div class="tdrawer__chips">
-          <span class="chip chip--accent">{o.rows.length} {o.all ? 'DECLARED' : 'OPEN'}</span>
-          {!o.all && <button type="button" class="chip chip--link" data-detail-key="__open">ALL PROCESSES</button>}
+          <span class="chip chip--accent">{o.rows.length} OPEN</span>
+          <a class="chip chip--link" href={inline ? '#' : docPath(SLOTS_SLUG)} data-goto={SLOTS_SLUG}>ALL PROCESSES</a>
         </div>
-        {o.all && (
-          <p class="tdrawer__prose">
-            Work this team has decided to hand to a tool and has not yet. Each one names what
-            it needs, in the team's own words.
-          </p>
-        )}
         <div class="panel-section">
           <h4 class="panel-label">Waiting on</h4>
           <ReachList
