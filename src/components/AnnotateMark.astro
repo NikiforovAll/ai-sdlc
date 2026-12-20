@@ -11,11 +11,13 @@
 // a gate copied to each masthead is a gate the next document component forgets —
 // which would ship a switch into the export for a mode the export cannot serve
 // (D-ANN-5), with no listener behind it because `Annotate` really is gated.
-const dev = import.meta.env.DEV;
+import { notesKept } from '../lib/annotations';
+
+const shown = import.meta.env.DEV || notesKept();
 ---
 
 {
-  dev && (
+  shown && (
     /* `data-ann` marks this as annotate-mode chrome rather than part of the
        document being annotated — the same thing it means on the bar and the
        composer. It is what exempts the button from the layer's capture-phase

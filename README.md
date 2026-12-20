@@ -61,7 +61,7 @@ npm run dev        # serves examples/reference at http://localhost:4321
 | --- | --- |
 | `ai-sdlc new <team-dir> [--name <name>]` | Write a skeleton team folder — the smallest document the schema accepts and the renderer draws |
 | `ai-sdlc serve <team-dir> [--port <n>] [--host]` | The mapping-session surface: dev server with hot reload on YAML edits |
-| `ai-sdlc export <team-dir> [--out <file>]` | One self-contained HTML file that opens from disk — no server, no assets |
+| `ai-sdlc export <team-dir> [--out <file>] [--with-annotations]` | One self-contained HTML file that opens from disk — no server, no assets. The notes are left out unless `--with-annotations` keeps them, to read in the file |
 | `ai-sdlc check <team-dir>` | Validate the YAML against the schema. Exits non-zero on problems |
 | `ai-sdlc status <team-dir>` | Inventory how complete the document is. Always exits 0 |
 | `ai-sdlc show <team-dir> <anchor-or-link> [--in <anchor>] [--json]` | Where a node lives: the file, the line, the YAML, and the activities that use it. Takes an anchor (`activity:write-spec`, `team`) or a link copied from the served page |
@@ -83,7 +83,7 @@ Arming the mode marks every node that already carries a note. Click one and its 
 
 The ANNOTATE switch shows how many notes the folder holds, whether or not the mode is on. With the mode on, the bar in the bottom-left corner says where they are, `2 notes here · 1 in feature`, and NEXT opens them one at a time. After the last note on a page the button becomes GO TO, and it opens the next document that has notes with the mode still on.
 
-Each note lands in the YAML, in an `annotations:` list on the node it is about, so one file holds a node and everything said about it. A note about one activity's use of a shared entry sits on the activity and names the entry in `about:`. No figure draws the list and the export leaves it out. `ai-sdlc annotations <team-dir>` prints what is waiting and `--resolve <id>` deletes one that has been folded into the document — the YAML is the record, so a note whose change is already made is noise.
+Each note lands in the YAML, in an `annotations:` list on the node it is about, so one file holds a node and everything said about it. A note about one activity's use of a shared entry sits on the activity and names the entry in `about:`. No figure draws the list, and the export leaves it out unless you pass `--with-annotations`. `ai-sdlc annotations <team-dir>` prints what is waiting and `--resolve <id>` deletes one that has been folded into the document — the YAML is the record, so a note whose change is already made is noise.
 
 Draining that inbox is the `skills/sdlc-annotate/` skill's job: it reads the notes, shows one plan for all of them and asks its questions in a single round before it edits, folds each one into the YAML — reading `context` to tell a note about a tool from a note about one activity's use of it — and resolves only the ones it landed, leaving open whatever needs a decision the note does not contain.
 
@@ -94,7 +94,7 @@ Draining that inbox is the `skills/sdlc-annotate/` skill's job: it reads the not
 
 The same skill can stay on the line. Ask it to run live and it waits on `ai-sdlc annotations <team-dir> --wait`; the bar then says `AGENT LISTENING`. Write your notes, press `SEND 3 →`, and the agent takes the notes you wrote, edited or replied to since the last send as one batch, edits the YAML and waits again. The button shows only while there is something new to send. The page reloads on each edit. A node whose thread ends on the agent's word shows `↩` beside its note count. A note the agent cannot settle comes back as a question on the node, and `↩ ANSWER` then SEND continues the exchange. SEND with no agent on the line keeps the batch for the next one that waits.
 
-Annotations exist on `serve` only. The exported file has no server to write to and carries no annotation layer, and `ai-sdlc example` shows notes but does not save them. `check` validates the shape of a note, that its id is used once, and that it sits on a node that takes notes. `status` counts the open notes and lists any whose `about:` names nothing.
+Annotations are written on `serve` only. The exported file has no server to write to, so by default it carries no annotation layer. `ai-sdlc export <team-dir> --with-annotations` keeps the notes in the file: the ANNOTATE switch, the counts and NEXT work as on a served page, and the file has no way to write, edit, reply or SEND. `ai-sdlc example` shows notes but does not save them. `check` validates the shape of a note, that its id is used once, and that it sits on a node that takes notes. `status` counts the open notes and lists any whose `about:` names nothing.
 
 `check` and `status` answer different questions and only `check` is a gate. `check` is schema-only. An id that an activity references but no catalog defines is schema-legal, so `check` passes it — `status` is what reports it.
 

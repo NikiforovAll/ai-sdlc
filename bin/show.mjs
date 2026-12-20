@@ -103,6 +103,7 @@ export async function showAnchor(teamDir, ref, within) {
   const { annotations } = loaded.notes;
   // A note id is an address too: it stands for the node the note is about, in the chain it was written in.
   const byId = annotations.find((a) => a.id === ref);
+  const asked = within;
   if (byId) {
     ref = byId.anchor;
     within ??= byId.context?.at(-1);
@@ -114,16 +115,29 @@ export async function showAnchor(teamDir, ref, within) {
   let { matches, uses } = locate(anchor, teamDir, loaded);
   if (matches.length === 0) throw new Error(`no ${anchor} in ${address(teamDir)}`);
 
+  // The chain a note was written in can stop holding after an edit. Asked for by
+  // note id, the node and the note still print, with the broken chain said beside them.
+  let stale;
+  const lost = (message) => {
+    if (!byId || asked !== undefined) throw new Error(message);
+    stale = message;
+    within = undefined;
+  };
+
   let context;
   if (within) {
     if (uses) {
-      uses = uses.filter((u) => u.anchor === within || u.chain.includes(within));
-      if (uses.length === 0) throw new Error(`${anchor} is not used in ${within}`);
-      const exact = uses.find((u) => u.anchor === within);
-      context = exact ? [...exact.chain, exact.anchor] : [within];
+      const kept = uses.filter((u) => u.anchor === within || u.chain.includes(within));
+      if (kept.length === 0) lost(`${anchor} is not used in ${within}`);
+      else {
+        uses = kept;
+        const exact = uses.find((u) => u.anchor === within);
+        context = exact ? [...exact.chain, exact.anchor] : [within];
+      }
     } else {
-      matches = matches.filter((m) => m.chain.includes(within));
-      if (matches.length === 0) throw new Error(`${anchor} is not in ${within}`);
+      const kept = matches.filter((m) => m.chain.includes(within));
+      if (kept.length === 0) lost(`${anchor} is not in ${within}`);
+      else matches = kept;
     }
   }
   if (!context && !uses && matches.length === 1 && matches[0].chain.length) context = matches[0].chain;
@@ -138,7 +152,7 @@ export async function showAnchor(teamDir, ref, within) {
         : a.anchor === anchor && (!within || a.host === within || a.context?.includes(within))
     )
     .map(({ id, anchor: about, host, file, line, by, status, replyTo, note }) => ({ id, host, ...(about === host ? {} : { about }), file, line, by, status, replyTo, note }));
-  return { team: teamDir, anchor, context, matches, uses, notes };
+  return { team: teamDir, anchor, context, matches, uses, notes, ...(stale ? { stale } : {}) };
 }
 
 function reportShow(r) {
@@ -158,6 +172,7 @@ function reportShow(r) {
     for (const n of r.notes) out.push(`  ${n.id}  ${address(n.file)}:${n.line}${n.host === r.anchor ? '' : `  on ${n.host}`}${n.about ? `  about ${n.about}` : ''}${n.replyTo ? `  ↳ ${n.replyTo}` : ''}`, `    ${n.note.replace(/\n/g, '\n    ')}`);
   }
   if (r.matches.length > 1) out.push(`${r.matches.length} nodes carry this id — name one with --in process:<id>`);
+  if (r.stale) out.push('', `the note's chain no longer holds: ${r.stale}`);
   console.log(out.join('\n').trimEnd());
 }
 

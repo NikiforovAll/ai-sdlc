@@ -4,6 +4,7 @@ import '../styles/global.css';
 import DevLive from '../components/DevLive.astro';
 import Annotate from '../components/Annotate.astro';
 import BrokenRefs from '../components/BrokenRefs.astro';
+import { notesKept } from '../lib/annotations';
 
 interface Props {
   title: string;
@@ -50,7 +51,7 @@ const { title, description } = Astro.props;
     finish review, the verdict, and DESIGN.md
     -->
     <slot />
-    {import.meta.env.DEV && <Annotate />}
+    {(import.meta.env.DEV || notesKept()) && <Annotate />}
     {import.meta.env.DEV && <DevLive />}
     {import.meta.env.DEV && <BrokenRefs />}
   </body>

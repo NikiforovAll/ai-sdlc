@@ -3,7 +3,7 @@
 //
 //   ai-sdlc new    <team-dir> [--name <team name>]
 //   ai-sdlc serve  <team-dir> [--port <n>] [--host]
-//   ai-sdlc export <team-dir> [--out <file>]
+//   ai-sdlc export <team-dir> [--out <file>] [--with-annotations]
 //   ai-sdlc check  <team-dir>
 //   ai-sdlc status <team-dir>
 //   ai-sdlc show   <team-dir> <anchor-or-link> [--in <anchor>] [--json]
@@ -33,6 +33,7 @@ const USAGE = `ai-sdlc — render a team's delivery process document
   ai-sdlc new    <team-dir> [--name <team name>]    write a skeleton team folder
   ai-sdlc serve  <team-dir> [--port <n>] [--host]   mapping-session surface, hot reload
   ai-sdlc export <team-dir> [--out <file>]          one self-contained HTML file
+                 [--with-annotations]               keep the notes, to read in the file; without it they are left out
   ai-sdlc check  <team-dir>                         validate the YAML, print errors
   ai-sdlc status <team-dir>                         how far along the document is
   ai-sdlc show   <team-dir> <anchor-or-link>        where a node lives: file, line, the chain above it
@@ -80,7 +81,7 @@ async function teamDirOf(positional) {
 
 // Astro renders this package's components, with the team folder injected by
 // environment — the content root is a variable, not the cwd (D-CLI-2).
-function astro(args, teamDir, { root = PKG_ROOT, cwd } = {}) {
+function astro(args, teamDir, { root = PKG_ROOT, cwd, env = {} } = {}) {
   return new Promise((done, fail) => {
     const child = spawn(
       process.execPath,
@@ -88,7 +89,7 @@ function astro(args, teamDir, { root = PKG_ROOT, cwd } = {}) {
       {
         cwd,
         stdio: 'inherit',
-        env: { ...process.env, AISDLC_TEAM_DIR: teamDir },
+        env: { ...process.env, ...env, AISDLC_TEAM_DIR: teamDir },
       }
     );
     child.on('error', fail);
@@ -204,7 +205,8 @@ async function cmdExport(positionals, values) {
   const work = await ownRoot(await mkdtemp(join(exports, 'export-')));
   const dist = join(work, 'dist');
   try {
-    await astro(['build'], teamDir, { root: work, cwd: work });
+    const env = { AISDLC_EXPORT_NOTES: values['with-annotations'] ? '1' : '0' };
+    await astro(['build'], teamDir, { root: work, cwd: work, env });
     const { inlineExport } = await import('./inline.mjs');
     const html = await inlineExport(dist);
     await mkdir(dirname(out), { recursive: true });
@@ -291,6 +293,7 @@ const { values, positionals } = argsOrDie({
     'reply-to': { type: 'string' },
     wait: { type: 'boolean' },
     timeout: { type: 'string' },
+    'with-annotations': { type: 'boolean' },
   },
 });
 

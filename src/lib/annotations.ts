@@ -358,6 +358,12 @@ export function filterAnnotations(annotations: Annotation[], { process, since }:
   return threadsOf(annotations).flatMap(({ root, replies }) => ([root, ...replies].some(passes) ? [root, ...replies] : []));
 }
 
+/** Set by `ai-sdlc export --with-annotations`. A build without it carries no note. */
+export const notesKept = (env: Record<string, string | undefined> = process.env) => env.AISDLC_EXPORT_NOTES === '1';
+
+// The exported file leaves the machine that built it, and `file` is a path on that machine.
+export const exportedNotes = (annotations: Annotation[]): Annotation[] => annotations.map(({ file, line, ...note }) => note);
+
 class Stale extends Error {}
 
 async function commit(source: Source, text: string | null, apply: (doc: Document) => void) {

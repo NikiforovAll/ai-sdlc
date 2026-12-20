@@ -1,6 +1,6 @@
 ---
 name: sdlc-annotate
-description: Drain the annotation inbox — read what readers flagged on a served ai-sdlc page, fold each note into the team YAML, and resolve the ones you landed.
+description: Drain the annotation inbox — read what readers flagged on a served ai-sdlc page, fold each note into the team YAML, and resolve the ones you landed. Also the live run, where the coach presses SEND on the page and you wait on `ai-sdlc annotations <dir> --wait`, and agent replies and questions to a note, written with `ai-sdlc annotate <dir> --reply-to <id> "<text>" --by agent`.
 disable-model-invocation: true
 ---
 

@@ -9,7 +9,15 @@
 // submitting leaves it — because the fast path this exists for is "that node
 // there is wrong", not a review session.
 import { MAX_NOTE } from '../lib/anchor';
+import { exportedNotes, readAnnotations } from '../lib/annotations';
+import { teamDirFromEnv } from '../lib/load';
+
+// A built page has no endpoint to read from, so the notes it keeps are written into it.
+const kept = import.meta.env.DEV ? null : exportedNotes((await readAnnotations(teamDirFromEnv())).annotations);
+const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
 ---
+
+{keptJson && <script is:inline type="application/json" data-ann-kept set:html={keptJson} />}
 
 <!-- The armed mode, said at the edge of the screen. It is the one state that
      changes what a click means everywhere at once, so it is stated everywhere
@@ -21,7 +29,7 @@ import { MAX_NOTE } from '../lib/anchor';
 <div class="ann" data-ann>
   <div class="ann__bar" data-ann-bar>
     <span class="tab">ANNOTATE</span>
-    <span class="ann__hint" data-ann-hint>click a node, or the title for the whole document · esc to leave</span>
+    <span class="ann__hint" data-ann-hint>{kept ? 'no notes in this file · esc to leave' : 'click a node, or the title for the whole document · esc to leave'}</span>
     <span class="ann__tally" data-ann-tally hidden></span>
     <button type="button" class="ann__next" data-ann-next hidden>NEXT →</button>
     <span class="ann__agent" data-ann-agent></span>
@@ -32,7 +40,7 @@ import { MAX_NOTE } from '../lib/anchor';
 <!-- Outside the bar, because it is placed against the node it is about rather
      than against a corner. It carries `data-ann` of its own so a click inside
      it is still a click on the layer, not on the page. -->
-<form class="module ann__composer" data-ann data-ann-composer hidden>
+<form class="module ann__composer" data-ann data-ann-composer data-ann-readonly={kept ? '' : undefined} hidden>
   <div class="module__head">
     <span class="module__title ann__anchor" data-ann-anchor></span>
     <!-- Where the anchor sits, and the way to move it. A tool is drawn under every
@@ -157,6 +165,10 @@ import { MAX_NOTE } from '../lib/anchor';
   /* `display` on the element beats the UA rule for `[hidden]`, and the composer
      is flex — without this it never visibly closes. */
   .ann__composer[hidden] {
+    display: none;
+  }
+
+  .ann__composer[data-ann-readonly] :is(.ann__new, .ann__to, .ann__text, .ann__foot) {
     display: none;
   }
 
@@ -329,6 +341,7 @@ import { MAX_NOTE } from '../lib/anchor';
      the folder already holds. Each thread reads top to bottom in the order it
      was written, and the box under it is the next line. Resolving is a CLI verb (D-ANN-12). */
   .ann__prior {
+    --ann-line-pad: 6px;
     max-height: 240px;
     overflow-y: auto;
     border-bottom: 1px solid var(--line);
@@ -337,7 +350,7 @@ import { MAX_NOTE } from '../lib/anchor';
   }
 
   .ann__prior :global(.ann__line) {
-    padding: 6px 8px;
+    padding: var(--ann-line-pad) 8px;
     border-top: 1px solid var(--line);
   }
 
@@ -396,6 +409,14 @@ import { MAX_NOTE } from '../lib/anchor';
     inset: 50% -4px auto;
     height: 24px;
     transform: translateY(-50%);
+  }
+
+  /* The list scrolls, so it clips whatever reaches past its top edge, and a
+     centered area on the first line's control can. Started at the line's own top
+     instead, the area stays inside the line however small the font draws the control. */
+  .ann__prior :global(.ann__act)::after {
+    top: calc(-1 * var(--ann-line-pad));
+    transform: none;
   }
 
   .ann__prior :global(.ann__act) {
@@ -609,6 +630,9 @@ import { MAX_NOTE } from '../lib/anchor';
   const hint = document.querySelector<HTMLElement>('[data-ann-hint]')!;
   const agent = document.querySelector<HTMLElement>('[data-ann-agent]')!;
   const sendAll = document.querySelector<HTMLButtonElement>('[data-ann-send]')!;
+  // An export built with `--with-annotations`: the notes are in the page, and nothing can be written.
+  const keptNotes = document.querySelector<HTMLScriptElement>('[data-ann-kept]');
+  const readOnly = keptNotes !== null;
 
   // The endpoint is relative, so a `base` prefix rides along without this
   // knowing what it is.
@@ -839,6 +863,10 @@ import { MAX_NOTE } from '../lib/anchor';
     !id ? '' : live.working.includes(id) ? 'picked up by the agent' : live.queued.includes(id) ? 'sent, waiting for an agent' : '';
 
   function showLive() {
+    if (readOnly) {
+      agent.hidden = sendAll.hidden = true;
+      return;
+    }
     const working = stillOpen(live.working).length;
     const queued = stillOpen(live.queued).length;
     agent.dataset.annAgent = live.agent;
@@ -873,17 +901,22 @@ import { MAX_NOTE } from '../lib/anchor';
   };
 
   async function load() {
-    if (armed()) void loadLive();
-    try {
-      const res = await fetch(ENDPOINT, { headers: { accept: 'application/json' } });
-      const body = res.ok ? await res.json() : {};
-      known = body.annotations ?? [];
-      unsent = body.unsent ?? [];
-    } catch {
-      // Serving a built file, or the dev server is gone: the mode still captures,
-      // and the save is where the failure has to be told.
-      known = [];
+    if (readOnly) {
+      known = JSON.parse(keptNotes.textContent ?? '[]');
       unsent = [];
+    } else {
+      if (armed()) void loadLive();
+      try {
+        const res = await fetch(ENDPOINT, { headers: { accept: 'application/json' } });
+        const body = res.ok ? await res.json() : {};
+        known = body.annotations ?? [];
+        unsent = body.unsent ?? [];
+      } catch {
+        // Serving a built file, or the dev server is gone: the mode still captures,
+        // and the save is where the failure has to be told.
+        known = [];
+        unsent = [];
+      }
     }
     threads = threadsOf(known);
     heads = threads.map((thread) => thread.root);
@@ -959,7 +992,7 @@ import { MAX_NOTE } from '../lib/anchor';
     document.body.setAttribute('data-annotate', '');
     sessionStorage.setItem(MODE, '1');
     showArmed(true);
-    watchLive(true);
+    watchLive(!readOnly);
     await load();
   }
 
@@ -1090,9 +1123,11 @@ import { MAX_NOTE } from '../lib/anchor';
           name.title = a.id;
           const acts = document.createElement('span');
           acts.className = 'ann__acts';
-          if (thread !== open && i === lines.length - 1) acts.append(act('reply', () => compose(thread, null)));
-          if (a === editing) acts.append(act('cancel', () => compose(thread, null)));
-          else if (!a.by) acts.append(act('edit', () => compose(thread, a)));
+          if (!readOnly) {
+            if (thread !== open && i === lines.length - 1) acts.append(act('reply', () => compose(thread, null)));
+            if (a === editing) acts.append(act('cancel', () => compose(thread, null)));
+            else if (!a.by) acts.append(act('edit', () => compose(thread, a)));
+          }
           who.append(name, acts);
           const said = document.createElement('p');
           said.textContent = a.note;
@@ -1232,6 +1267,7 @@ import { MAX_NOTE } from '../lib/anchor';
       e.stopPropagation();
       const links = chainAt(el);
       if (links.length === 1 && !el?.closest(TITLE)) return;
+      if (readOnly && !threads.some((thread) => thread.root.anchor === links.at(-1)?.anchor)) return;
       openComposer(links, { x: e.clientX, y: e.clientY });
     },
     true
