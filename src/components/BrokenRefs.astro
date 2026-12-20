@@ -1,0 +1,39 @@
+---
+// A reference to an id no catalog defines is schema-legal, so the page prints
+// the raw id and `status` reports it. On a served page the author is the reader,
+// so the id also carries a mark, and so does the activity that wrote it.
+// `Layout` renders this behind `import.meta.env.DEV`: an export stays unmarked.
+import { getCollection } from 'astro:content';
+import { brokenRefs } from '../lib/refs';
+
+const [team] = await getCollection('teams');
+const processes = (await getCollection('processes')).map((p) => ({ slug: p.id, data: p.data }));
+const broken = team ? brokenRefs(team.data, processes) : [];
+
+const here = Astro.url.pathname.split('/').filter(Boolean).at(-1);
+const each = (values: (string | undefined)[], selector: (value: string) => string) =>
+  [...new Set(values.filter((v) => v !== undefined))].map((v) => selector(JSON.stringify(v)));
+
+const ids = each(broken.map((b) => b.anchor), (v) => `[data-detail-key=${v}]`);
+const nodes = each(broken.filter((b) => b.process === here).map((b) => b.activity), (v) => `button[data-act=${v}]`);
+const rule = (selectors: string[], suffix: string, body: string) => `${selectors.map((s) => s + suffix).join(',\n')} {\n  ${body}\n}`;
+
+const MARK = `content: '?';
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  font-size: var(--micro);
+  font-weight: 700;
+  line-height: 1.3;`;
+
+const css = [
+  ids.length && rule(ids, '::after', `${MARK}\n  display: inline-block;\n  margin-left: 4px;\n  vertical-align: 1px;`),
+  // The mark sits in the card's corner, out of the flow: a card keeps the height
+  // the figure placed it with. An echo card is already positioned by the figure.
+  nodes.length && rule(nodes, ':not(.fig__echo)', 'position: relative;'),
+  nodes.length && rule(nodes, '::after', `${MARK}\n  position: absolute;\n  top: 4px;\n  right: 4px;`),
+]
+  .filter(Boolean)
+  .join('\n');
+---
+
+{css && <style is:inline set:html={css} />}

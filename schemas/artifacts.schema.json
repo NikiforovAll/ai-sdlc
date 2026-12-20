@@ -67,6 +67,11 @@
           "type": "string",
           "pattern": "^(team|(activity|artifact|event|harness|process|role|tool):[a-z0-9][a-z0-9-]*)$",
           "description": "The entry this note is about when that is not the node it sits on, as `kind:id`."
+        },
+        "reply-to": {
+          "type": "string",
+          "pattern": "^[a-z0-9]{6}$",
+          "description": "The id of the note this one answers. A reply sits in the same list as that note and is removed with it."
         }
       },
       "required": [

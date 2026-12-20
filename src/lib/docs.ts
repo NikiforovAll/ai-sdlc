@@ -280,7 +280,7 @@ export async function overviewModel(): Promise<OverviewModel> {
     stats: [
       { n: procs.length, label: 'Processes' },
       { n: team.roles.length, label: 'Roles' },
-      { n: totalActivities, label: 'Activities · all processes' },
+      { n: totalActivities, label: 'Activities' },
       { n: team.artifacts.length, label: 'Artifacts' },
       { n: team.harnesses.length, label: 'Harnesses' },
       { n: team.tools.length, label: 'Tools' },

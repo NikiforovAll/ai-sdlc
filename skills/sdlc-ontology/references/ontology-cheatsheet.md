@@ -105,7 +105,7 @@ open:
 
 Open is declared, never inferred. Stating both `tooling:` and `open:` fails `check`.
 
-The team, a process, an activity and every catalog entry also take `annotations: [{ id, created, text, about?, by?, status? }]`: the open notes readers left on that node. No figure draws it. Write one with `ai-sdlc annotate`, remove one with `ai-sdlc annotations <dir> --resolve <id>`, and keep the list on its node when you edit around it.
+The team, a process, an activity and every catalog entry also take `annotations: [{ id, created, text, about?, by?, status?, reply-to? }]`: the open notes readers left on that node. `reply-to` holds the id of the note an entry answers; the reply sits in the same list and goes when that note is resolved. No figure draws the list. Write one with `ai-sdlc annotate`, remove one with `ai-sdlc annotations <dir> --resolve <id>`, and keep the list on its node when you edit around it.
 
 The level ladder reads as *where the human stands*: **manual** (doing it) → **assisted** (in the loop) → **delegated-review** (on the loop) → **gated-autonomous** (at the gate) → **autonomous** (nowhere).
 

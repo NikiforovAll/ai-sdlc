@@ -13,7 +13,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { Document, isMap, isScalar, isSeq, LineCounter, parse, parseDocument } from 'yaml';
-import { chainText, isAnchor, SHELF_KIND, toContext } from './anchor.ts';
+import { chainText, isAnchor, SHELF_KIND, threadsOf, toContext } from './anchor.ts';
 import { teamFiles } from './load.ts';
 import { annotation, type AnnotationEntry } from './schema.ts';
 
@@ -27,6 +27,8 @@ export interface Annotation {
   note: string;
   by?: string;
   status?: string;
+  /** The id of the note this one answers. */
+  replyTo?: string;
   /** The node the note sits on, which is the anchor unless the note has an `about`. */
   host?: string;
   /** The process whose file holds the note. Absent for a note in the team file or a catalog. */
@@ -41,7 +43,8 @@ export interface Store {
   problems: { file: string; problem: string }[];
 }
 
-export type Draft = Pick<Annotation, 'anchor' | 'context' | 'note' | 'by' | 'status'>;
+/** A new note names its anchor. A reply names the note it answers, and takes that note's place in the document. */
+export type Draft = Pick<Annotation, 'note' | 'by' | 'status'> & Partial<Pick<Annotation, 'anchor' | 'context' | 'replyTo'>>;
 
 const ID = /^[a-z0-9]{6}$/;
 const KEY = 'annotations';
@@ -181,6 +184,7 @@ function find(all: Source[], problems: Store['problems'] = []): Found[] {
             note: e.text.trim(),
             ...(typeof e.by === 'string' ? { by: e.by } : {}),
             ...(typeof e.status === 'string' ? { status: e.status } : {}),
+            ...(typeof e['reply-to'] === 'string' ? { replyTo: e['reply-to'] } : {}),
             ...placed(source, site, about),
             line: isMap(item) && item.range ? source.lines.linePos(item.range[0]).line : 1,
           },
@@ -201,8 +205,8 @@ export async function readAnnotations(teamDir: string): Promise<Store> {
  * node. A chain that does not hold is refused: a note filed on the nearest thing
  * that happens to carry the id says something the reader did not.
  */
-function hostOf(all: Source[], draft: Draft): { source: Source; site: Site; about?: string } {
-  const context = toContext(draft.context);
+function hostOf(all: Source[], anchor: string, above: unknown): { source: Source; site: Site; about?: string } {
+  const context = toContext(above);
   const named = (anchor: string, above: string[]) => {
     const chain = above.filter((c) => HOST.test(c));
     const hits = all
@@ -213,11 +217,32 @@ function hostOf(all: Source[], draft: Draft): { source: Source; site: Site; abou
     return hits[0];
   };
 
-  if (draft.anchor !== 'team' && !HOST.test(draft.anchor)) {
+  if (anchor !== 'team' && !HOST.test(anchor)) {
     const i = context.findLastIndex((c) => HOST.test(c));
-    if (i >= 0) return { ...named(context[i], context.slice(0, i)), about: draft.anchor };
+    if (i >= 0) return { ...named(context[i], context.slice(0, i)), about: anchor };
   }
-  return named(draft.anchor, context);
+  return named(anchor, context);
+}
+
+// A reply sits in the list of the note it answers and is about what that note
+// is about. A reply to a reply joins the same thread, so a thread is one deep.
+function besideOf(found: Found[], id: string) {
+  const root = threadOf(found, id)?.root;
+  const top = found.find((f) => f.annotation === root);
+  if (!top) throw new Error(`no note "${id}" to reply to`);
+  const { anchor, host } = top.annotation;
+  return { source: top.source, site: top.site, ...(anchor === host ? {} : { about: anchor }), replyTo: top.annotation.id };
+}
+
+const threadOf = (found: Found[], id: string) =>
+  threadsOf(found.map((f) => f.annotation)).find((t) => t.root.id === id || t.replies.some((r) => r.id === id));
+
+/** A note and every reply under it, replies first: the order they are deleted in. A reply goes alone. */
+function withReplies(found: Found[], id: string): Found[] {
+  const thread = threadOf(found, id);
+  if (!thread) return [];
+  const notes = thread.root.id === id ? [...thread.replies, thread.root] : thread.replies.filter((r) => r.id === id);
+  return notes.map((n) => found.find((f) => f.annotation === n)!);
 }
 
 const eolOf = (text: string) => (/\r\n/.test(text) ? '\r\n' : '\n');
@@ -324,11 +349,13 @@ export interface Filter {
 // A subset an agent can drain in one pass. `process` is where the note is
 // stored, so a note on a shared entry itself is in no process: a change there
 // reaches every process that uses the entry, and it is triaged on its own.
+// A thread is kept whole: an answer written after `since` is read with its question.
 export function filterAnnotations(annotations: Annotation[], { process, since }: Filter): Annotation[] {
   const id = process?.replace(/^process:/, '');
   const from = since === undefined ? null : Date.parse(since);
   if (from !== null && Number.isNaN(from)) throw new Error(`--since "${since}" is not a date — write 2026-01-15 or a full ISO timestamp`);
-  return annotations.filter((a) => (id === undefined || a.process === id) && (from === null || Date.parse(a.created) >= from));
+  const passes = (a: Annotation) => (id === undefined || a.process === id) && (from === null || Date.parse(a.created) >= from);
+  return threadsOf(annotations).flatMap(({ root, replies }) => ([root, ...replies].some(passes) ? [root, ...replies] : []));
 }
 
 class Stale extends Error {}
@@ -342,17 +369,25 @@ async function commit(source: Source, text: string | null, apply: (doc: Document
     out = source.doc.toString({ lineWidth: 0 }).replace(/\r?\n/g, eolOf(source.text));
   }
   if ((await readFile(source.file, 'utf8')) !== source.text) throw new Stale(`${source.file} changed while the note was being written`);
-  // Renamed into place, so a reader in another process never sees half a file.
-  const tmp = `${source.file}.${process.pid}.tmp`;
-  await writeFile(tmp, out, 'utf8');
+  await replaceFile(source.file, out);
+}
+
+/** Renamed into place, so a reader in another process never sees half a file. */
+export async function replaceFile(file: string, text: string) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  await writeFile(tmp, text, 'utf8');
   try {
     // Windows refuses the rename while a watcher or an editor holds the file open for a moment.
-    await retry(() => rename(tmp, source.file), (err) => BUSY.includes((err as { code?: string }).code ?? ''));
+    await retry(() => rename(tmp, file), (err) => BUSY.includes((err as { code?: string }).code ?? ''));
   } catch (err) {
     await rm(tmp, { force: true });
     throw err;
   }
 }
+
+/** A path outside the team folder for what the tool keeps about it, so writing there does not wake the watcher. */
+export const scratchOf = (teamDir: string, name: string) =>
+  join(tmpdir(), `ai-sdlc-${name}-${createHash('sha1').update(resolve(teamDir).toLowerCase()).digest('hex').slice(0, 16)}`);
 
 const BUSY = ['EPERM', 'EBUSY', 'EACCES'];
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -374,7 +409,7 @@ async function retry<T>(job: () => Promise<T>, again: (err: unknown) => boolean,
 const STALE_LOCK = 10_000;
 
 async function locked<T>(teamDir: string, job: () => Promise<T>): Promise<T> {
-  const lock = join(tmpdir(), `ai-sdlc-notes-${createHash('sha1').update(teamDir.toLowerCase()).digest('hex').slice(0, 16)}.lock`);
+  const lock = `${scratchOf(teamDir, 'notes')}.lock`;
   for (const started = Date.now(); ; ) {
     try {
       await mkdir(lock);
@@ -416,9 +451,14 @@ function valid<T>(schema: { safeParse(v: unknown): { success: boolean; data?: T;
 export const writeAnnotation = (teamDir: string, draft: Draft): Promise<Annotation> =>
   inTurn(teamDir, async () => {
     const all = await sources(teamDir);
-    const { source, site, about } = hostOf(all, draft);
+    const found = find(all);
+    if (!draft.replyTo && !draft.anchor) throw new Error('a note names its anchor, or the note it replies to');
+    const where: { source: Source; site: Site; about?: string; replyTo?: string } = draft.replyTo
+      ? besideOf(found, draft.replyTo)
+      : hostOf(all, draft.anchor!, draft.context);
+    const { source, site, about, replyTo } = where;
 
-    const taken = new Set(find(all).map((f) => f.annotation.id));
+    const taken = new Set(found.map((f) => f.annotation.id));
     // An id YAML would read as a number has to be quoted, and a hand that copies it drops the quotes.
     let id = randomBytes(3).toString('hex');
     while (taken.has(id) || /^\d+(e\d+)?$/.test(id)) id = randomBytes(3).toString('hex');
@@ -429,6 +469,7 @@ export const writeAnnotation = (teamDir: string, draft: Draft): Promise<Annotati
       ...(draft.by ? { by: draft.by } : {}),
       ...(draft.status ? { status: draft.status } : {}),
       ...(about ? { about } : {}),
+      ...(replyTo ? { 'reply-to': replyTo } : {}),
       text: draft.note.trim(),
     });
     const path = [...site.path, KEY];
@@ -443,6 +484,7 @@ export const writeAnnotation = (teamDir: string, draft: Draft): Promise<Annotati
       note: entry.text,
       ...(entry.by ? { by: entry.by } : {}),
       ...(entry.status ? { status: entry.status } : {}),
+      ...(replyTo ? { replyTo } : {}),
       ...placed(source, site, about),
     };
   });
@@ -463,26 +505,34 @@ export const updateAnnotation = (teamDir: string, id: string, note: string): Pro
   });
 
 // Resolving is deleting (D-ANN-9): the document is the record, and a note whose
-// change is already in the YAML is noise.
-export const resolveAnnotation = (teamDir: string, id: string): Promise<boolean> =>
-  inTurn(teamDir, async () => {
-    const hit = await byId(teamDir, id);
-    if (!hit) return false;
-    const { source, site, index } = hit;
-    const path = [...site.path, KEY];
-    await commit(source, spliced(source, site, { drop: index }), (doc) => {
-      doc.deleteIn([...path, index]);
-      const left = doc.getIn(path);
-      if (isSeq(left) && left.items.length === 0) doc.deleteIn(path);
-    });
-    return true;
+// change is already in the YAML is noise. Its replies go with it, one write
+// each and the note itself last, so a write that fails leaves the note to try again.
+/** How many notes were deleted: the note and its replies. 0 when there is no such note. */
+export const resolveAnnotation = (teamDir: string, id: string): Promise<number> => {
+  let gone = 0;
+  return inTurn(teamDir, async () => {
+    for (;;) {
+      const [hit] = ID.test(id) ? withReplies(find(await sources(teamDir)), id) : [];
+      if (!hit) return gone;
+      const { source, site, index } = hit;
+      const path = [...site.path, KEY];
+      await commit(source, spliced(source, site, { drop: index }), (doc) => {
+        doc.deleteIn([...path, index]);
+        const left = doc.getIn(path);
+        if (isSeq(left) && left.items.length === 0) doc.deleteIn(path);
+      });
+      gone++;
+    }
   });
+};
 
 export interface Audit {
   /** Faults that lose or misdirect a note: an id used twice, a list on a node that cannot hold one. */
   problems: { file: string; path: string; message: string }[];
   /** Notes whose `about` names nothing in the document. Schema-legal, so `status` reports them. */
   dangling: { file: string; id: string; about: string }[];
+  /** Replies whose note is not in the document. Schema-legal too. */
+  orphans: { file: string; id: string; replyTo: string }[];
   annotations: Annotation[];
 }
 
@@ -518,5 +568,8 @@ export async function auditAnnotations(teamDir: string): Promise<Audit> {
   const dangling = found
     .filter((f) => typeof f.about === 'string' && !anchors.has(f.about))
     .map((f) => ({ file: f.source.file, id: f.annotation.id, about: f.about as string }));
-  return { problems, dangling, annotations: inOrder(found) };
+  const orphans = found
+    .filter((f) => f.annotation.replyTo && !first.has(f.annotation.replyTo))
+    .map((f) => ({ file: f.source.file, id: f.annotation.id, replyTo: f.annotation.replyTo! }));
+  return { problems, dangling, orphans, annotations: inOrder(found) };
 }

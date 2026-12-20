@@ -9,6 +9,7 @@
 //   ai-sdlc show   <team-dir> <anchor-or-link> [--in <anchor>] [--json]
 //   ai-sdlc annotations <team-dir> [--json] [--process <id>] [--since <date>] [--resolve <id>]
 //   ai-sdlc annotate <team-dir> <anchor> "<text>" [--in <anchor>] [--by <name>] [--status question]
+//   ai-sdlc annotate <team-dir> --reply-to <id> "<text>" [--by <name>]
 //
 // `<team-dir>` is required in all of them. No default and no cwd sniffing: the
 // CLI is always explicit about what it renders, and `npm run dev` stays the
@@ -41,9 +42,12 @@ const USAGE = `ai-sdlc — render a team's delivery process document
                       [--process <id>]              only the notes stored in that process
                       [--since <date>]              only the notes written on or after that date
                       [--resolve <id>]              delete one that has been dealt with
+                      [--wait] [--timeout <s>]      block until the page sends its notes, then print them as JSON
   ai-sdlc annotate <team-dir> <anchor> "<text>"     leave a note without the page
                    [--in <anchor>] [--by <name>]    --in names the activity or process a shared entry is used in
                    [--status question]              a note that waits for a person's answer
+  ai-sdlc annotate <team-dir> --reply-to <id> "<text>"
+                                                    answer a note; the reply goes when that note is resolved
 
 <team-dir> holds team.yaml, one file per shared catalog, and processes/*.yaml.`;
 
@@ -284,6 +288,9 @@ const { values, positionals } = argsOrDie({
     process: { type: 'string' },
     since: { type: 'string' },
     status: { type: 'string' },
+    'reply-to': { type: 'string' },
+    wait: { type: 'boolean' },
+    timeout: { type: 'string' },
   },
 });
 
@@ -299,7 +306,7 @@ try {
     await cmdShow(await teamDirOf(positionals[0]), positionals[1], values);
   } else if (command === 'annotate') {
     const { cmdAnnotate } = await import('./annotations.mjs');
-    await cmdAnnotate(await teamDirOf(positionals[0]), positionals[1], positionals[2], values);
+    await cmdAnnotate(await teamDirOf(positionals[0]), positionals.slice(1), values);
   } else if (command === 'annotations') {
     const { cmdAnnotations } = await import('./annotations.mjs');
     await cmdAnnotations(await teamDirOf(positionals[0]), values);

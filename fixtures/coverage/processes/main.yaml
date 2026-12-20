@@ -71,6 +71,11 @@ activities:
         status: question
         about: tool:t-full
         text: "A note with every optional key: who wrote it, and that it waits for an answer."
+      - id: fc0755
+        created: "2026-12-19T20:42:45.676Z"
+        text: "A reply. It names the note it answers, sits in the same list, and is removed when that note is resolved."
+        about: tool:t-full
+        reply-to: b4e211
 
   # Multi-role, a minimal fill, a minimal recommendation, and children.
   - id: shape

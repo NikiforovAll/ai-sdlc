@@ -4,7 +4,7 @@ import { LineCounter, parseDocument, stringify } from 'yaml';
 import { chainText, crumbOf, isAnchor, keyToAnchor, SHELF_KIND } from '../src/lib/anchor.ts';
 import { parseHash, tokenToKey } from '../src/lib/url-state.ts';
 import { address, checkTeam } from './check.mjs';
-import { list, referencesOf, walkActivities } from './status.mjs';
+import { list, referencesOf, walkActivities } from '../src/lib/refs.ts';
 
 const SHELF = Object.fromEntries(Object.entries(SHELF_KIND).map(([shelf, kind]) => [kind, shelf]));
 
@@ -137,7 +137,7 @@ export async function showAnchor(teamDir, ref, within) {
         ? a.process === anchor.slice('process:'.length)
         : a.anchor === anchor && (!within || a.host === within || a.context?.includes(within))
     )
-    .map(({ id, anchor: about, host, file, line, by, status, note }) => ({ id, host, ...(about === host ? {} : { about }), file, line, by, status, note }));
+    .map(({ id, anchor: about, host, file, line, by, status, replyTo, note }) => ({ id, host, ...(about === host ? {} : { about }), file, line, by, status, replyTo, note }));
   return { team: teamDir, anchor, context, matches, uses, notes };
 }
 
@@ -155,7 +155,7 @@ function reportShow(r) {
   } else if (r.uses) out.push('used by nothing');
   if (r.notes.length) {
     out.push('', 'notes');
-    for (const n of r.notes) out.push(`  ${n.id}  ${address(n.file)}:${n.line}${n.host === r.anchor ? '' : `  on ${n.host}`}${n.about ? `  about ${n.about}` : ''}`, `    ${n.note.replace(/\n/g, '\n    ')}`);
+    for (const n of r.notes) out.push(`  ${n.id}  ${address(n.file)}:${n.line}${n.host === r.anchor ? '' : `  on ${n.host}`}${n.about ? `  about ${n.about}` : ''}${n.replyTo ? `  ↳ ${n.replyTo}` : ''}`, `    ${n.note.replace(/\n/g, '\n    ')}`);
   }
   if (r.matches.length > 1) out.push(`${r.matches.length} nodes carry this id — name one with --in process:<id>`);
   console.log(out.join('\n').trimEnd());

@@ -70,5 +70,34 @@ export const SHELF_KIND = { roles: 'role', artifacts: 'artifact', harnesses: 'ha
 export const noteTag = (a: { status?: string; by?: string }) =>
   [a.status && a.status !== 'open' ? a.status : null, a.by ? `by ${a.by}` : null].filter(Boolean).join(', ');
 
+/**
+ * A note and the replies under it, which read and count as one. A reply whose
+ * note is gone heads a thread of its own, so it is still listed.
+ */
+export function threadsOf<T extends { id: string; replyTo?: string }>(notes: T[]): { root: T; replies: T[] }[] {
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const rootOf = (note: T) => {
+    const seen = new Set<string>();
+    let n = note;
+    while (n.replyTo && byId.has(n.replyTo) && !seen.has(n.id)) {
+      seen.add(n.id);
+      n = byId.get(n.replyTo)!;
+    }
+    return n;
+  };
+  const threads = new Map<string, { root: T; replies: T[] }>();
+  for (const n of notes) {
+    const root = rootOf(n);
+    const thread = threads.get(root.id) ?? { root, replies: [] };
+    if (n !== root) thread.replies.push(n);
+    threads.set(root.id, thread);
+  }
+  return [...threads.values()];
+}
+
+/** The thread ends on a note from an agent or a terminal: an answer or a question the reader has not replied to. */
+export const awaitsReader = (thread: { root: { by?: string }; replies: { by?: string }[] }) =>
+  Boolean((thread.replies.at(-1) ?? thread.root).by);
+
 /** Where the layer writes. Minted by the browser, matched by the dev middleware. */
 export const ANNOTATIONS_ROUTE = '__annotations';

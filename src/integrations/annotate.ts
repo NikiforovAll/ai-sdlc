@@ -11,8 +11,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 // Imported at config load, not lazily inside the handler: a dynamic import from
 // here goes through Vite's module runner, which is already closed by the time a
 // request arrives — the write hangs with an unhandled rejection.
-import { ANNOTATIONS_ROUTE, chainText, isAnchor, MAX_NOTE, toContext } from '../lib/anchor';
+import { ANNOTATIONS_ROUTE, chainText, isAnchor, MAX_NOTE, threadsOf, toContext } from '../lib/anchor';
 import { readAnnotations, updateAnnotation, writeAnnotation } from '../lib/annotations';
+import { readLive, readUnsent, sendBatch } from '../lib/live';
 import { teamDirFromEnv } from '../lib/load';
 
 const ROUTE = `/${ANNOTATIONS_ROUTE}`;
@@ -42,18 +43,29 @@ export default function annotate(): AstroIntegration {
           // `base` puts a prefix in front of every path in dev, and this
           // middleware sees the raw url — so the route is matched at the end.
           const path = (req.url ?? '').split('?')[0].replace(/\/$/, '');
-          if (!path.endsWith(ROUTE)) return next();
+          const live = path.endsWith(`${ROUTE}/live`);
+          const sending = path.endsWith(`${ROUTE}/send`);
+          if (!path.endsWith(ROUTE) && !live && !sending) return next();
 
           const teamDir = teamDirFromEnv();
           try {
+            if (req.method === 'POST' && process.env.AISDLC_NOTES === 'read-only') {
+              return send(res, 403, { error: 'the example is read-only — copy it with `ai-sdlc example --copy <dir>` and serve the copy' });
+            }
+            if (live && req.method === 'GET') return send(res, 200, await readLive(teamDir));
+            if (sending && req.method === 'POST') {
+              const sent = await sendBatch(teamDir, threadsOf((await readAnnotations(teamDir)).annotations));
+              if (!sent) return send(res, 400, { error: 'nothing new to send' });
+              logger.info(`${sent.ids.length} notes sent to the agent (batch ${sent.seq})`);
+              return send(res, 200, await readLive(teamDir));
+            }
+            if (live || sending) return send(res, 405, { error: `${req.method} not allowed` });
             if (req.method === 'GET') {
               const { annotations, problems } = await readAnnotations(teamDir);
-              return send(res, 200, { annotations, problems: problems.length });
+              const unsent = await readUnsent(teamDir, threadsOf(annotations));
+              return send(res, 200, { annotations, problems: problems.length, unsent });
             }
             if (req.method === 'POST') {
-              if (process.env.AISDLC_NOTES === 'read-only') {
-                return send(res, 403, { error: 'the example is read-only — copy it with `ai-sdlc example --copy <dir>` and serve the copy' });
-              }
               const body = await readBody(req);
               const note = typeof body.note === 'string' ? body.note.trim() : '';
               if (!note) return send(res, 400, { error: 'note is empty' });
@@ -66,6 +78,11 @@ export default function annotate(): AstroIntegration {
                 if (!edited) return send(res, 404, { error: `no annotation "${body.id}"` });
                 logger.info(`annotation ${edited.id} edited`);
                 return send(res, 200, edited);
+              }
+              if (typeof body.replyTo === 'string' && body.replyTo) {
+                const reply = await writeAnnotation(teamDir, { replyTo: body.replyTo, note });
+                logger.info(`annotation ${reply.id} → reply to ${reply.replyTo}`);
+                return send(res, 201, reply);
               }
               if (!isAnchor(body.anchor)) return send(res, 400, { error: 'anchor is not a model id' });
               // The chain is normalised, not validated: the note is the thing the

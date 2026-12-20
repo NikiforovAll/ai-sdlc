@@ -6,11 +6,13 @@
 //
 // The notes are part of the team document (D-ANN-18): each sits in the
 // `annotations:` list of the node it is about, and `check` validates its shape.
-import { chainText, isAnchor, noteTag } from '../src/lib/anchor.ts';
+import { chainText, isAnchor, noteTag, threadsOf } from '../src/lib/anchor.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { filterAnnotations, readAnnotations, resolveAnnotation, writeAnnotation } from '../src/lib/annotations.ts';
 import { address } from '../src/lib/load.ts';
+import { BEAT, beginWait, takeBatch } from '../src/lib/live.ts';
 
 // `2026-08-30T09:12:44.101Z` → `08-30 09:12`. The year is almost always this one
 // and the seconds never matter; what a reader wants is the order and the day.
@@ -49,22 +51,28 @@ export function reportAnnotations({ annotations, problems }, teamDir) {
 
   // One group per process, in the order the store reads them, then the team and
   // the catalogs: a note on a shared entry reaches every process that uses it.
-  const groups = Map.groupBy(annotations, (a) => a.process ?? '');
+  const threads = threadsOf(annotations);
+  const groups = Map.groupBy(threads, (t) => t.root.process ?? '');
   const shared = groups.get('');
   groups.delete('');
   if (shared) groups.set('', shared);
 
-  const width = Math.max(...annotations.map((a) => a.anchor.length));
-  for (const [id, notes] of groups) {
-    console.log(`${id ? `process ${id}` : 'team and catalogs'} — ${notes.length}`);
-    for (const a of notes) printNote(a, width);
+  // A reply says which note it answers in the column where that note says its anchor.
+  const where = (a, root) => (a === root ? a.anchor : `↳ ${root.id}`);
+  const width = Math.max(...threads.flatMap((t) => [t.root, ...t.replies].map((a) => where(a, t.root).length)));
+  for (const [id, held] of groups) {
+    console.log(`${id ? `process ${id}` : 'team and catalogs'} — ${held.length}`);
+    for (const { root, replies } of held) {
+      printNote(root, where(root, root).padEnd(width));
+      for (const r of replies) printNote(r, where(r, root).padEnd(width));
+    }
     console.log('');
   }
-  console.log(`${annotations.length} open — ai-sdlc annotations <team-dir> --resolve <id> when one is dealt with`);
+  console.log(`${threads.length} open — ai-sdlc annotations <team-dir> --resolve <id> when one is dealt with`);
 }
 
-function printNote(a, width) {
-  const head = `  ${a.id} ${when(a.created)} ${a.anchor.padEnd(width)}`;
+function printNote(a, where) {
+  const head = `  ${a.id} ${when(a.created)} ${where}`;
   const indent = ' '.repeat(head.length + 2);
   const tag = noteTag(a);
   console.log(`${head}  ${wrap(tag ? `[${tag}] ${a.note}` : a.note, 78, indent)}`);
@@ -72,34 +80,62 @@ function printNote(a, width) {
   // under every activity that uses it, so `tool:ci-workflows` alone does not
   // say which one the reader was looking at — but the sentence is still what
   // the eye is here for, and the chain is what it reaches for second.
-  if (a.context?.length) console.log(`${indent}in ${chainText(a.context)}`);
+  if (a.context?.length && !a.replyTo) console.log(`${indent}in ${chainText(a.context)}`);
 }
 
 // The page is one way to leave a note; this is the other, for an agent or a
 // person at a terminal. It goes through the same store, so the id is minted and
 // the entry lands on the node the page would have chosen.
-export async function cmdAnnotate(teamDir, anchor, text, values) {
-  if (!isAnchor(anchor)) throw new Error(`"${anchor ?? ''}" is not an anchor — kind:id, or team`);
+export async function cmdAnnotate(teamDir, args, values) {
+  // A reply takes its place from the note it answers, so it names no anchor.
+  const replyTo = values['reply-to'];
+  const [anchor, text] = replyTo ? [undefined, args.at(-1)] : args;
+  if (!replyTo && !isAnchor(anchor)) throw new Error(`"${anchor ?? ''}" is not an anchor — kind:id, or team`);
   if (values.in !== undefined && !isAnchor(values.in)) throw new Error(`--in "${values.in}" is not an anchor`);
   const note = (text ?? '').trim();
-  if (!note) throw new Error('missing the note text — ai-sdlc annotate <team-dir> <anchor> "<text>"');
+  if (!note) throw new Error(`missing the note text — ai-sdlc annotate <team-dir> ${replyTo ? '--reply-to <id>' : '<anchor>'} "<text>"`);
 
   const made = await writeAnnotation(teamDir, {
-    anchor,
-    context: values.in ? [values.in] : [],
+    ...(replyTo ? { replyTo } : { anchor, context: values.in ? [values.in] : [] }),
     note,
     by: values.by,
     status: values.status,
   });
   if (values.json) console.log(JSON.stringify(made, null, 2));
-  else console.log(`${made.id}  ${chainText([...(made.context ?? []), made.anchor])}  ${address(made.file)}`);
+  else console.log(`${made.id}  ${made.replyTo ? `↳ ${made.replyTo}  ` : ''}${chainText([...(made.context ?? []), made.anchor])}  ${address(made.file)}`);
+}
+
+// The agent's end of live mode. It holds until the page sends a batch, prints
+// the threads of that batch that are still open, and exits: the harness that
+// ran it in the background is woken by the exit.
+async function waitForSend(teamDir, values) {
+  const limit = values.timeout === undefined ? 600 : Number(values.timeout);
+  if (!(limit > 0)) throw new Error(`--timeout "${values.timeout}" is not a number of seconds`);
+  const until = Date.now() + limit * 1000;
+  await beginWait(teamDir);
+  while (Date.now() < until) {
+    const ids = await takeBatch(teamDir);
+    if (ids) {
+      const store = await readAnnotations(teamDir);
+      const sent = threadsOf(store.annotations).filter((t) => ids.includes(t.root.id));
+      if (sent.length) {
+        const annotations = sent.flatMap((t) => [t.root, ...t.replies]);
+        console.log(JSON.stringify({ type: 'send', team: teamDir, threads: sent.length, annotations, problems: store.problems }, null, 2));
+        return;
+      }
+      await beginWait(teamDir);
+    }
+    await sleep(BEAT);
+  }
+  console.log(JSON.stringify({ type: 'timeout', team: teamDir }));
 }
 
 export async function cmdAnnotations(teamDir, values) {
+  if (values.wait) return waitForSend(teamDir, values);
   if (values.resolve) {
     const gone = await resolveAnnotation(teamDir, values.resolve);
     if (!gone) throw new Error(`no annotation "${values.resolve}" in ${teamDir}`);
-    console.log(`resolved ${values.resolve}`);
+    console.log(`resolved ${values.resolve}${gone > 1 ? ` and ${gone - 1} ${gone === 2 ? 'reply' : 'replies'}` : ''}`);
     return;
   }
 

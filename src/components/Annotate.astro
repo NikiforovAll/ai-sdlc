@@ -21,9 +21,11 @@ import { MAX_NOTE } from '../lib/anchor';
 <div class="ann" data-ann>
   <div class="ann__bar" data-ann-bar>
     <span class="tab">ANNOTATE</span>
-    <span class="ann__hint">click a node, or the title for the whole document · esc to leave</span>
+    <span class="ann__hint" data-ann-hint>click a node, or the title for the whole document · esc to leave</span>
     <span class="ann__tally" data-ann-tally hidden></span>
     <button type="button" class="ann__next" data-ann-next hidden>NEXT →</button>
+    <span class="ann__agent" data-ann-agent></span>
+    <button type="button" class="ann__next ann__send" data-ann-send hidden>SEND →</button>
   </div>
 </div>
 
@@ -33,17 +35,18 @@ import { MAX_NOTE } from '../lib/anchor';
 <form class="module ann__composer" data-ann data-ann-composer hidden>
   <div class="module__head">
     <span class="module__title ann__anchor" data-ann-anchor></span>
+    <!-- Where the anchor sits, and the way to move it. A tool is drawn under every
+         activity that fills with it, so the innermost thing under the pointer is
+         not always the thing the sentence is about — the reader who meant "this
+         activity's use of it" says so here rather than aiming a second click.
+         In the head, in place of the name, because its last step is that name
+         and two rows said it twice. -->
+    <nav class="ann__trail" data-ann-trail aria-label="Where this sits" hidden></nav>
     <button type="button" class="drawer-ctl ann__new" data-ann-new hidden>+ NEW NOTE</button>
     <button type="button" class="drawer-ctl" data-ann-cancel aria-label="Cancel">✕</button>
   </div>
-  <!-- Where the anchor sits, and the way to move it. A tool is drawn under every
-       activity that fills with it, so the innermost thing under the pointer is
-       not always the thing the sentence is about — the reader who meant "this
-       activity's use of it" says so here rather than aiming a second click.
-       Below the head rather than above it, because the head names what the note
-       is filed against and this names how that was arrived at. -->
-  <nav class="ann__trail" data-ann-trail aria-label="Where this sits" hidden></nav>
   <div class="ann__prior" data-ann-prior hidden></div>
+  <div class="ann__to" data-ann-to></div>
   <textarea
     class="ann__text"
     data-ann-text
@@ -68,6 +71,8 @@ import { MAX_NOTE } from '../lib/anchor';
     display: none;
     position: fixed;
     left: 14px;
+    /* Up to the constraint chip, which holds the opposite corner. */
+    right: 60px;
     bottom: 14px;
     /* Above the composer: the bar holds the way to the next note, and a card
        placed against a node in this corner must not cover it. */
@@ -77,6 +82,10 @@ import { MAX_NOTE } from '../lib/anchor';
 
   :global(body[data-annotate]) .ann {
     display: block;
+  }
+
+  :global(body[data-annotate]) {
+    padding-bottom: 48px;
   }
 
   /* The mode frame. A 2px signal-green ring with the accent bleeding inward —
@@ -183,6 +192,27 @@ import { MAX_NOTE } from '../lib/anchor';
     text-transform: uppercase;
   }
 
+  /* The other end of the line. Muted while nobody waits there, and the on-ink
+     green while an agent listens or works: presence is a signal, not a label. */
+  .ann__agent {
+    margin-left: auto;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .ann__agent::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 5px;
+    background: currentColor;
+  }
+
+  .ann__agent:is([data-ann-agent='listening'], [data-ann-agent='working']) {
+    color: var(--accent-on-ink);
+  }
+
   .ann__next {
     padding: 2px 7px;
     background: none;
@@ -198,6 +228,18 @@ import { MAX_NOTE } from '../lib/anchor';
   .ann__next:focus-visible {
     background: var(--accent-on-ink);
     color: var(--ink);
+  }
+
+  /* The one filled control on the bar: NEXT moves the reader, SEND hands the work over. */
+  .ann__send {
+    background: var(--accent-on-ink);
+    color: var(--ink);
+  }
+
+  .ann__send:hover,
+  .ann__send:focus-visible {
+    background: none;
+    color: var(--accent-on-ink);
   }
 
   /* Placed by the script against the clicked node, so the sentence and its
@@ -240,9 +282,8 @@ import { MAX_NOTE } from '../lib/anchor';
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 4px;
-    padding: 5px 8px;
-    border-bottom: 1px solid var(--line);
-    background: var(--surface);
+    flex: 1 1 auto;
+    min-width: 0;
     font-size: var(--micro);
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -285,36 +326,115 @@ import { MAX_NOTE } from '../lib/anchor';
   }
 
   /* Notes already on this node, so the reader does not say a second time what
-     the folder already holds. Read-only here: resolving is a CLI verb (D-ANN-12). */
+     the folder already holds. Each thread reads top to bottom in the order it
+     was written, and the box under it is the next line. Resolving is a CLI verb (D-ANN-12). */
   .ann__prior {
-    max-height: 96px;
+    max-height: 240px;
     overflow-y: auto;
-    padding: 6px 8px;
     border-bottom: 1px solid var(--line);
-    background: var(--surface);
     font-size: var(--body);
+    color: var(--ink);
+  }
+
+  .ann__prior :global(.ann__line) {
+    padding: 6px 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .ann__prior :global(.ann__line:first-child) {
+    border-top: 0;
+  }
+
+  /* Where one thread ends and the next starts. */
+  .ann__prior :global(.ann__line[data-ann-first]:not(:first-child)) {
+    border-top: 2px solid var(--ink);
+  }
+
+  /* A line the reader did not write sits on the surface gray, so the two voices
+     part without a second color. */
+  .ann__prior :global(.ann__line[data-ann-by]) {
+    background: var(--surface);
+  }
+
+  .ann__prior :global(.ann__who) {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--sub);
+    font-size: var(--micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .ann__prior :global(.ann__acts) {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ann__prior :global(.ann__line[aria-current] .ann__who) {
+    color: var(--ink);
+  }
+
+  .ann__prior :global(.ann__line[aria-current]) {
+    padding-left: 6px;
+    border-left: 2px solid var(--ink);
+  }
+
+  .ann__prior :global(.ann__line[aria-current] p) {
     color: var(--sub);
   }
 
+  .ann__composer :global(:is(.ann__act, .drawer-ctl)) {
+    position: relative;
+  }
+
+  /* WCAG 2.5.8 asks for a 24px target; the glyphs stay at the micro size. */
+  .ann__composer :global(:is(.ann__act, .drawer-ctl))::after {
+    content: '';
+    position: absolute;
+    inset: 50% -4px auto;
+    height: 24px;
+    transform: translateY(-50%);
+  }
+
+  .ann__prior :global(.ann__act) {
+    padding: 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: var(--accent);
+    cursor: pointer;
+  }
+
+  .ann__prior :global(.ann__act:hover),
+  .ann__prior :global(.ann__act:focus-visible) {
+    border-color: var(--accent);
+  }
+
   .ann__prior :global(p) {
-    margin: 0 0 4px;
-  }
-
-  .ann__prior :global(p:last-child) {
-    margin-bottom: 0;
-  }
-
-  .ann__prior :global(b) {
-    color: var(--ink);
-    font-weight: 600;
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
   }
 
   /* Its own line under the sentence. Left inline, the uppercase `IN` lands at
      the end of the prose and reads as the last word of the note. */
   .ann__prior :global(.ann__where) {
     display: block;
-    color: var(--muted);
+    color: var(--sub);
     font-size: var(--micro);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .ann__to {
+    padding: 6px 8px 0;
+    color: var(--sub);
+    font-size: var(--micro);
+    font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
@@ -323,8 +443,8 @@ import { MAX_NOTE } from '../lib/anchor';
     border: 0;
     padding: 8px;
     font: inherit;
-    font-size: var(--prose);
-    line-height: 18px;
+    font-size: var(--body);
+    line-height: 16px;
     color: var(--ink);
     resize: vertical;
   }
@@ -394,6 +514,48 @@ import { MAX_NOTE } from '../lib/anchor';
     outline-offset: 1px;
   }
 
+  :global(body[data-annotate] :is([data-ann-marked], [data-ann-target]):not([data-act], [data-tool])) {
+    outline-offset: 2px;
+  }
+
+  /* How many notes a node holds, shown whether the mode is on or off: the
+     masthead's pencil and a number, in sub gray. A card carries it in its
+     bottom-right corner, out of the flow, so it keeps the size the figure gave
+     it. A name carries it after the name. An echo card is already positioned. */
+  :global([data-ann-notes])::before,
+  :global([data-ann-notes])::after {
+    padding-left: 13px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23666' d='M11.4 1.6a1.4 1.4 0 0 1 2 2l-.8.8-2-2 .8-.8ZM9.9 3.1l2 2-6.6 6.6-2.6.6.6-2.6 6.6-6.6ZM2 14h12v1.4H2V14Z'/%3E%3C/svg%3E")
+      left center / 11px 11px no-repeat;
+    color: var(--sub);
+    font-size: var(--label);
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(button[data-ann-notes]:is([data-act], [data-tool]):not(.fig__echo)) {
+    position: relative;
+  }
+
+  :global(button[data-ann-notes]:is([data-act], [data-tool]))::before {
+    content: attr(data-ann-notes);
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+  }
+
+  :global([aria-current='true'][data-ann-notes])::before {
+    color: var(--muted);
+    filter: brightness(1.5);
+  }
+
+  :global([data-ann-notes]:not([data-act], [data-tool]))::after {
+    content: attr(data-ann-notes);
+    display: inline-block;
+    margin-left: 6px;
+  }
+
   /* The node the open composer is about. It outranks hover and mark because
      while a note is being written there is one subject on the page, and losing
      sight of it is losing the sentence. */
@@ -420,8 +582,9 @@ import { MAX_NOTE } from '../lib/anchor';
   // The route and the anchor test, from the module the endpoint reads them
   // from — a client that mints an anchor the server rejects, or posts to a path
   // it does not answer, is the failure a second copy of either would cause.
-  import { ANNOTATIONS_ROUTE, chainText, crumbOf, isAnchor, keyToAnchor, noteTag, toContext } from '../lib/anchor';
+  import { ANNOTATIONS_ROUTE, awaitsReader, chainText, crumbOf, isAnchor, keyToAnchor, threadsOf, toContext } from '../lib/anchor';
   import type { Annotation } from '../lib/annotations';
+  import type { LiveView } from '../lib/live';
 
   /** One step of the chain the click landed in: what it names, and the element that named it. */
   interface Link {
@@ -432,15 +595,20 @@ import { MAX_NOTE } from '../lib/anchor';
   const composer = document.querySelector<HTMLFormElement>('[data-ann-composer]')!;
   const anchorLabel = composer.querySelector<HTMLElement>('[data-ann-anchor]')!;
   const prior = composer.querySelector<HTMLElement>('[data-ann-prior]')!;
+  const to = composer.querySelector<HTMLElement>('[data-ann-to]')!;
   const text = composer.querySelector<HTMLTextAreaElement>('[data-ann-text]')!;
   const status = composer.querySelector<HTMLElement>('[data-ann-status]')!;
   const save = composer.querySelector<HTMLButtonElement>('[type="submit"]')!;
   const cancel = composer.querySelector<HTMLButtonElement>('[data-ann-cancel]')!;
   const newNote = composer.querySelector<HTMLButtonElement>('[data-ann-new]')!;
+  const ASK = text.placeholder;
   const trail = composer.querySelector<HTMLElement>('[data-ann-trail]')!;
   const tally = document.querySelector<HTMLElement>('[data-ann-tally]')!;
   const next = document.querySelector<HTMLButtonElement>('[data-ann-next]')!;
   const bar = document.querySelector<HTMLElement>('[data-ann-bar]');
+  const hint = document.querySelector<HTMLElement>('[data-ann-hint]')!;
+  const agent = document.querySelector<HTMLElement>('[data-ann-agent]')!;
+  const sendAll = document.querySelector<HTMLButtonElement>('[data-ann-send]')!;
 
   // The endpoint is relative, so a `base` prefix rides along without this
   // knowing what it is.
@@ -460,10 +628,19 @@ import { MAX_NOTE } from '../lib/anchor';
   // Where the click landed. A note the model has no node for still opens where
   // the reader was looking rather than in a corner.
   let point = { x: 0, y: 0 };
-  // The note the composer is rewriting, when the reader opened one that already
-  // existed. Null means the save mints a new one.
+  // The note the composer is rewriting, when the reader pressed `edit` on a line
+  // of their own. Null means the save mints a new one.
   let editing: Annotation | null = null;
+  const unfolded = new Set<string>();
   let known: Annotation[] = [];
+  // A note and its replies are one stop: the count, the mark and NEXT read the
+  // first note of each thread, and the replies are listed under it.
+  let threads: ReturnType<typeof threadsOf<Annotation>> = [];
+  // The thread the box continues. The save then writes a reply into it.
+  let open: (typeof threads)[number] | null = null;
+  let heads: Annotation[] = [];
+  // The threads the reader wrote in since the last SEND, by the id of their first note.
+  let unsent: string[] = [];
 
   // The document the click landed in. On the exported route several documents
   // share a page, so this is read from the click rather than from the page.
@@ -546,11 +723,32 @@ import { MAX_NOTE } from '../lib/anchor';
   // step. `team` and `process:` name a whole document, which has no node.
   function mark() {
     unmark();
-    const anchors = new Set(known.map((a) => a.anchor));
+    const anchors = new Set(heads.map((a) => a.anchor));
     if (!anchors.size) return;
     for (const el of document.querySelectorAll<HTMLElement>(NODES)) {
       const key = anchorOf(el);
       if (key && anchors.has(key)) el.setAttribute('data-ann-marked', '');
+    }
+  }
+
+  // The count is not part of the mode: it tells a reader where the notes are
+  // before they turn the mode on. A drawer repeats entries the figures already
+  // draw, so its links carry no count, and a figure's wrapper is not the card.
+  function countNotes() {
+    for (const el of document.querySelectorAll('[data-ann-notes]')) {
+      el.removeAttribute('data-ann-notes');
+      el.removeAttribute('title');
+    }
+    const held = Map.groupBy(threads, (t) => t.root.anchor);
+    if (!held.size) return;
+    for (const el of document.querySelectorAll<HTMLElement>(ADDRESSED)) {
+      if (el.closest('[data-drawer], [data-detail]') || (el.dataset.act && el.tagName !== 'BUTTON')) continue;
+      const notes = held.get(keyOf(el) ?? '');
+      // The arrow says a thread here ends on someone else's word, so there is something to read.
+      if (!notes) continue;
+      const unread = notes.some(awaitsReader);
+      el.dataset.annNotes = `${notes.length}${unread ? ' ↩' : ''}`;
+      el.title = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}${unread ? ', a reply to read' : ''}`;
     }
   }
 
@@ -603,12 +801,12 @@ import { MAX_NOTE } from '../lib/anchor';
   // ring read from this page on — so "go to" walks every document once instead
   // of bouncing between two.
   function tallies(): Tallies {
-    const homes = known.map(homeOf);
+    const homes = heads.map(homeOf);
     const ring = [...new Set([...homes, current])].sort();
     const i = ring.indexOf(current);
     return {
       homes,
-      local: known.filter((_, n) => pageDocs.has(homes[n])),
+      local: heads.filter((_, n) => pageDocs.has(homes[n])),
       away: [...ring.slice(i + 1), ...ring.slice(0, i)].filter((home) => !pageDocs.has(home)),
     };
   }
@@ -619,28 +817,81 @@ import { MAX_NOTE } from '../lib/anchor';
 
   function showTally(t = tallies()) {
     for (const count of document.querySelectorAll<HTMLElement>('[data-ann-count]')) {
-      count.hidden = known.length === 0;
-      count.textContent = String(known.length);
+      count.hidden = heads.length === 0;
+      count.textContent = String(heads.length);
     }
     const parts = t.away.map((home) => `${t.homes.filter((h) => h === home).length} in ${crumbOf(home)}`);
-    if (t.local.length) parts.unshift(cursor < 0 ? `${t.local.length} here` : `note ${cursor + 1} of ${t.local.length}`);
-    tally.hidden = next.hidden = known.length === 0;
+    if (t.local.length) parts.unshift(cursor < 0 ? `${t.local.length} ${t.local.length === 1 ? 'note' : 'notes'} here` : `note ${cursor + 1} of ${t.local.length}`);
+    const answered = threads.filter(awaitsReader).length;
+    if (answered) parts.push(`${answered} ${answered === 1 ? 'reply' : 'replies'} to read`);
+    tally.hidden = next.hidden = heads.length === 0;
+    // The hint teaches the first click. A folder that holds notes has had it.
+    hint.hidden = heads.length > 0;
     tally.textContent = parts.join(' · ');
     next.textContent = leaving(t) ? `go to ${crumbOf(t.away[0])} →` : 'next →';
   }
 
+  // Live mode: SEND hands what the reader wrote since the last send to an agent
+  // that waits on `ai-sdlc annotations --wait`, and the bar says whether one is there.
+  let live: LiveView = { agent: 'away', queued: [], working: [] };
+  const stillOpen = (ids: string[]) => ids.filter((id) => heads.some((a) => a.id === id));
+  const sentState = (id?: string) =>
+    !id ? '' : live.working.includes(id) ? 'picked up by the agent' : live.queued.includes(id) ? 'sent, waiting for an agent' : '';
+
+  function showLive() {
+    const working = stillOpen(live.working).length;
+    const queued = stillOpen(live.queued).length;
+    agent.dataset.annAgent = live.agent;
+    agent.textContent =
+      live.agent === 'listening'
+        ? 'agent listening'
+        : live.agent === 'working'
+          ? `agent working${working ? ` · ${working}` : ''}`
+          : queued
+            ? `${queued} sent · no agent yet`
+            : 'no agent';
+    sendAll.hidden = unsent.length === 0;
+    sendAll.textContent = `send ${unsent.length} →`;
+  }
+
+  async function loadLive(send = false) {
+    try {
+      const res = await fetch(`${ENDPOINT}/${send ? 'send' : 'live'}`, { method: send ? 'POST' : 'GET' });
+      const body = await res.json();
+      if (!res.ok) return void (agent.textContent = body.error ?? `HTTP ${res.status}`);
+      live = body as LiveView;
+      showLive();
+    } catch {
+      // The server is gone; the save is where that failure is told.
+    }
+  }
+
+  let pulse = 0;
+  const watchLive = (on: boolean) => {
+    clearInterval(pulse);
+    if (on) pulse = window.setInterval(() => document.hidden || void loadLive(), 3000);
+  };
+
   async function load() {
+    if (armed()) void loadLive();
     try {
       const res = await fetch(ENDPOINT, { headers: { accept: 'application/json' } });
-      known = res.ok ? ((await res.json()).annotations ?? []) : [];
+      const body = res.ok ? await res.json() : {};
+      known = body.annotations ?? [];
+      unsent = body.unsent ?? [];
     } catch {
       // Serving a built file, or the dev server is gone: the mode still captures,
       // and the save is where the failure has to be told.
       known = [];
+      unsent = [];
     }
+    threads = threadsOf(known);
+    heads = threads.map((thread) => thread.root);
     const t = tallies();
     if (cursor >= t.local.length) cursor = -1;
     showTally(t);
+    showLive();
+    countNotes();
     if (armed()) mark();
   }
 
@@ -662,11 +913,12 @@ import { MAX_NOTE } from '../lib/anchor';
     pick: number;
     text: string;
     editing?: string;
+    thread?: string;
   }
 
   function keepDraft() {
     if (composer.hidden) return;
-    const draft: Draft = { page: location.pathname, anchors: chain.map((l) => l.anchor), pick, text: text.value, editing: editing?.id };
+    const draft: Draft = { page: location.pathname, anchors: chain.map((l) => l.anchor), pick, text: text.value, editing: editing?.id, thread: open?.root.id };
     sessionStorage.setItem(DRAFT, JSON.stringify(draft));
   }
 
@@ -677,10 +929,10 @@ import { MAX_NOTE } from '../lib/anchor';
     if (!stored) return;
     const draft = JSON.parse(stored) as Draft;
     if (draft.page !== location.pathname || !draft.anchors.length) return sessionStorage.removeItem(DRAFT);
-    const note = known.find((a) => a.id === draft.editing);
-    openComposer(linksOf(draft.anchors), centre(), note);
-    if (draft.pick < chain.length - 1) select(draft.pick, note);
-    editing = note ?? null;
+    openComposer(linksOf(draft.anchors), centre());
+    if (draft.pick < chain.length - 1) select(draft.pick);
+    open = threads.find((thread) => thread.root.id === draft.thread) ?? null;
+    editing = known.find((a) => a.id === draft.editing) ?? null;
     text.value = draft.text;
     showPrior();
     keepDraft();
@@ -707,6 +959,7 @@ import { MAX_NOTE } from '../lib/anchor';
     document.body.setAttribute('data-annotate', '');
     sessionStorage.setItem(MODE, '1');
     showArmed(true);
+    watchLive(true);
     await load();
   }
 
@@ -714,6 +967,7 @@ import { MAX_NOTE } from '../lib/anchor';
     document.body.removeAttribute('data-annotate');
     sessionStorage.removeItem(MODE);
     showArmed(false);
+    watchLive(false);
     closeComposer();
     cursor = -1;
     unmark();
@@ -769,35 +1023,113 @@ import { MAX_NOTE } from '../lib/anchor';
 
   const SCROLL = { capture: true, passive: true } as const;
 
-  // The head says which note is open, the list says what else this node already
-  // carries. Everything but the one being edited, or the reader reads their own
-  // sentence twice.
+  // The clock time of a note written today, the day of an older one.
+  const whenOf = (iso: string) => {
+    const written = new Date(iso);
+    if (Number.isNaN(written.getTime())) return '';
+    return written.toDateString() === new Date().toDateString()
+      ? written.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : written.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
+
+  const act = (name: string, run: () => void) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ann__act';
+    button.textContent = name;
+    button.addEventListener('click', run);
+    return button;
+  };
+
+  // Fill the box for one of three jobs: rewrite a line, continue a thread, or
+  // start a note. The caller names the thread and the line; this draws the rest.
+  function compose(thread: typeof open, line: Annotation | null) {
+    open = thread;
+    editing = line;
+    text.value = line?.note ?? '';
+    showPrior();
+    place();
+    keepDraft();
+    text.focus();
+  }
+
+  // The head says which node is open, the list says what it already carries:
+  // every thread on the node, the open one last so the box continues it.
   function showPrior() {
     const anchor = at()?.anchor;
-    const head = anchor ? label(anchor) : '';
-    anchorLabel.textContent = editing ? `${head} · ${editing.id}` : head;
-    newNote.hidden = !editing;
-    const rest = known.filter((a) => a.anchor === anchor && a.id !== editing?.id);
-    prior.hidden = rest.length === 0;
+    anchorLabel.textContent = anchor ? label(anchor) : '';
+    newNote.hidden = !open;
+    // A question is answered and any other note is replied to: one control, named for what the note asks.
+    save.textContent = editing || !open ? 'SAVE' : open.root.status === 'question' ? 'ANSWER' : 'REPLY';
+    text.placeholder = editing || !open ? ASK : 'Your reply';
+    text.rows = open && !editing ? 2 : 4;
+    const last = open ? (open.replies.at(-1) ?? open.root) : null;
+    to.textContent = editing
+      ? `editing your line · ${whenOf(editing.created)}`
+      : last
+        ? `${last.by ? `reply to ${last.by}` : 'add to your note'} · ${whenOf(last.created)}`
+        : 'new note';
+    status.textContent = sentState(open?.root.id);
+    const here = threads.filter((thread) => thread.root.anchor === anchor && thread !== open);
+    if (open) here.push(open);
+    prior.hidden = here.length === 0;
     prior.replaceChildren(
-      ...rest.map((a) => {
-        const p = document.createElement('p');
-        const id = document.createElement('b');
-        id.textContent = `${a.id} `;
-        const tag = noteTag(a);
-        p.append(id, tag ? `[${tag}] ${a.note}` : a.note);
-        // Two notes on one shared catalog entry are usually about two different
-        // uses of it, so the list says where each was written or the reader
-        // reads them as the same complaint twice.
-        if (a.context?.length) {
-          const where = document.createElement('span');
-          where.className = 'ann__where';
-          where.textContent = `in ${chainText(a.context)}`;
-          p.append(where);
-        }
-        return p;
+      ...here.flatMap((thread) => {
+        const lines = [thread.root, ...thread.replies];
+        const folded = lines.length > 3 && !unfolded.has(thread.root.id) && !lines.slice(1, -1).includes(editing!);
+        const rows = lines.map((a, i) => {
+          const line = document.createElement('div');
+          line.className = 'ann__line';
+          if (i === 0) line.dataset.annFirst = '';
+          if (a.by) line.dataset.annBy = a.by;
+          if (a === editing) line.setAttribute('aria-current', 'true');
+          const who = document.createElement('div');
+          who.className = 'ann__who';
+          const name = document.createElement('span');
+          name.textContent = [a.by ?? 'you', a.status === 'question' ? 'asks' : '', whenOf(a.created)].filter(Boolean).join(' · ');
+          name.title = a.id;
+          const acts = document.createElement('span');
+          acts.className = 'ann__acts';
+          if (thread !== open && i === lines.length - 1) acts.append(act('reply', () => compose(thread, null)));
+          if (a === editing) acts.append(act('cancel', () => compose(thread, null)));
+          else if (!a.by) acts.append(act('edit', () => compose(thread, a)));
+          who.append(name, acts);
+          const said = document.createElement('p');
+          said.textContent = a.note;
+          line.append(who, said);
+          // Two notes on one shared catalog entry are usually about two different
+          // uses of it, so the list says where each was written or the reader
+          // reads them as the same complaint twice.
+          if (a.context?.length && !a.replyTo) {
+            const where = document.createElement('span');
+            where.className = 'ann__where';
+            where.textContent = `in ${chainText(a.context)}`;
+            line.append(where);
+          }
+          return line;
+        });
+        if (!folded) return rows;
+        const fold = document.createElement('div');
+        fold.className = 'ann__line';
+        const more = document.createElement('div');
+        more.className = 'ann__who';
+        more.append(
+          act(`show ${lines.length - 2} earlier lines`, () => {
+            unfolded.add(thread.root.id);
+            showPrior();
+            place();
+          })
+        );
+        fold.append(more);
+        return [rows[0], fold, rows.at(-1)!];
       })
     );
+    prior.style.maxHeight = '';
+    const cut = prior.scrollHeight - prior.clientHeight;
+    const below = ([...prior.children] as HTMLElement[]).filter((line) => line.offsetTop - prior.offsetTop >= cut);
+    const top = below.find((line) => 'annFirst' in line.dataset) ?? below[0];
+    if (cut > 0 && top) prior.style.maxHeight = `${prior.scrollHeight - (top.offsetTop - prior.offsetTop)}px`;
+    prior.scrollTop = prior.scrollHeight;
   }
 
   // The chain, drawn as the drawer draws its crumb. Hidden when the click named
@@ -805,6 +1137,7 @@ import { MAX_NOTE } from '../lib/anchor';
   // reader cannot take.
   function showTrail() {
     trail.hidden = chain.length < 2;
+    anchorLabel.hidden = !trail.hidden;
     const steps: Node[] = [];
     if (!trail.hidden) {
       for (const [i, link] of chain.entries()) {
@@ -836,16 +1169,18 @@ import { MAX_NOTE } from '../lib/anchor';
     // the sentence being written is the node the reader is looking at.
     clearTarget();
     seat()?.setAttribute('data-ann-target', '');
+    editing = null;
+    open = null;
     if (untouched) {
       // A marked node already carries a sentence, and the reader who lands on it
-      // is almost always coming back to that sentence — so the note opens rather
-      // than an empty box beside a note they then say twice. The newest is the
-      // one opened; the rest stay listed above it, and `+ NEW NOTE` is the way
-      // out to a blank one.
-      const existing = known.filter((a) => a.anchor === at()?.anchor);
-      editing = prefer ?? existing[existing.length - 1] ?? null;
-      text.value = editing?.note ?? '';
-    } else editing = null;
+      // is almost always coming back to that sentence — so its thread opens and
+      // the box continues it, rather than an empty box beside a note they then
+      // say twice. The newest is the one opened; the rest stay listed above it,
+      // and `+ NEW NOTE` is the way out to a blank one.
+      const existing = threads.filter((thread) => thread.root.anchor === at()?.anchor);
+      open = existing.find((thread) => thread.root.id === prefer?.id) ?? existing.at(-1) ?? null;
+      text.value = '';
+    }
     showTrail();
     showPrior();
     place();
@@ -861,6 +1196,7 @@ import { MAX_NOTE } from '../lib/anchor';
     pick = 0;
     showTrail();
     editing = null;
+    open = null;
     newNote.hidden = true;
     text.value = '';
     status.textContent = '';
@@ -926,6 +1262,7 @@ import { MAX_NOTE } from '../lib/anchor';
   for (const t of toggles) t.addEventListener('click', () => (armed() ? disarm() : void arm()));
 
   next.addEventListener('click', step);
+  sendAll.addEventListener('click', () => void loadLive(true).then(load));
 
   // A note resolved from the terminal is gone from the folder while this tab
   // sat in the background.
@@ -949,14 +1286,7 @@ import { MAX_NOTE } from '../lib/anchor';
 
   cancel.addEventListener('click', closeComposer);
 
-  newNote.addEventListener('click', () => {
-    editing = null;
-    text.value = '';
-    showPrior();
-    place();
-    keepDraft();
-    text.focus();
-  });
+  newNote.addEventListener('click', () => compose(null, null));
 
   composer.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -980,6 +1310,7 @@ import { MAX_NOTE } from '../lib/anchor';
           context: toContext(chain.slice(0, pick).map((l) => l.anchor)),
           note,
           id: editing?.id,
+          replyTo: editing ? undefined : open?.root.id,
         }),
       });
       if (!res.ok) throw new Error(((await res.json()) as { error?: string }).error ?? `HTTP ${res.status}`);

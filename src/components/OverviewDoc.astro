@@ -71,7 +71,7 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
       </div>
       <ul class="procs">
         {procs.map((p) => (
-          <li class="proc">
+          <li class="proc" data-detail-key={`process:${p.slug}`}>
             <a class="proc__link" href={docHref(p.slug)} data-goto={p.slug}>
               <span class="proc__name">{p.data.name}</span>
               <span class="proc__go" aria-hidden="true">→</span>
@@ -249,8 +249,17 @@ const docHref = (slug: string) => (inline ? '#' : docPath(slug));
     grid-template-rows: subgrid;
     row-gap: 8px;
   }
+  /* The note count is a pseudo-element, so in a subgrid it would take a row of
+     its own; it shares the title's row instead. */
+  .proc[data-ann-notes]::after {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: end;
+    align-self: center;
+  }
   .proc__link {
     grid-row: 1;
+    grid-column: 1;
     display: flex;
     align-items: baseline;
     gap: 10px;

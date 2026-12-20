@@ -6,39 +6,15 @@
 // exit code has to mean one thing. This answers "how far along is this", and
 // counts open slots rather than flagging them — an open slot is the roadmap.
 import { basename } from 'node:path';
+import { threadsOf } from '../src/lib/anchor.ts';
 import { CATALOG_KEYS } from '../src/lib/schema.ts';
+import { list, teamRefs, walkActivities } from '../src/lib/refs.ts';
 import { address, checkTeam } from './check.mjs';
 
 // Every shelf an id can be resolved against, in the order the report reads them.
 const KINDS = ['roles', ...CATALOG_KEYS];
 
-export const list = (x) => (Array.isArray(x) ? x : []);
 const ids = (entries) => new Set(list(entries).map((e) => e?.id).filter((id) => typeof id === 'string'));
-
-// Every activity, sub-activities included, with the YAML path that addresses it
-// — a dangling id is only actionable if you can find the line that wrote it.
-export function walkActivities(doc) {
-  const out = [];
-  const walk = (a, path, parents) => {
-    if (!a || typeof a !== 'object') return;
-    out.push({ activity: a, path, parents });
-    list(a.activities).forEach((c, i) => walk(c, `${path}.activities.${i}`, [...parents, a]));
-  };
-  list(doc?.activities).forEach((a, i) => walk(a, `activities.${i}`, []));
-  return out;
-}
-
-export function* referencesOf(a, path) {
-  for (const [i, r] of list(a.roles).entries()) yield { kind: 'roles', id: r, as: 'roles', path: `${path}.roles.${i}` };
-  for (const field of ['consumes', 'produces']) {
-    for (const [i, x] of list(a[field]).entries()) yield { kind: 'artifacts', id: x, as: field, path: `${path}.${field}.${i}` };
-  }
-  if (a.tooling?.tool) yield { kind: 'tools', id: a.tooling.tool, as: 'tooling', path: `${path}.tooling.tool` };
-  for (const [i, r] of list(a.recommends).entries()) {
-    yield { kind: 'tools', id: r?.tool, as: 'recommends', path: `${path}.recommends.${i}.tool` };
-    if (r?.event) yield { kind: 'events', id: r.event, as: 'recommends', path: `${path}.recommends.${i}.event` };
-  }
-}
 
 export async function describeTeam(teamDir) {
   const { problems, team, docs, fileOf, notes } = await checkTeam(teamDir);
@@ -57,7 +33,10 @@ export async function describeTeam(teamDir) {
 
   // The tool shelf may be a file of its own, and a dangling harness id is only
   // actionable when the address names the file the line is actually in.
-  list(team?.tools).forEach((t, i) => refer('harnesses', t?.harness, fileOf.tools, `tools.${i}.harness`));
+  const fileOfProcess = new Map(docs.map((d) => [d.id, d.file]));
+  for (const r of teamRefs(team, docs.map((d) => ({ slug: d.id, data: d.data })))) {
+    refer(r.kind, r.id, r.process ? fileOfProcess.get(r.process) : fileOf.tools, r.path);
+  }
 
   let activities = 0;
   let filled = 0;
@@ -71,7 +50,6 @@ export async function describeTeam(teamDir) {
 
     for (const { activity: a, path } of walkActivities(data)) {
       activities += 1;
-      for (const r of referencesOf(a, path)) refer(r.kind, r.id, file, r.path);
 
       // A fill counts as filled whether or not it names a tool: the state is
       // declared by `tooling:`, and only the reference to the catalog depends on
@@ -87,10 +65,6 @@ export async function describeTeam(teamDir) {
       if (typeof a.stage === 'string' && !path.includes('.activities.') && !stageIds.has(a.stage)) {
         dangling.push({ kind: 'stages', id: a.stage, file, path: `${path}.stage` });
       }
-    }
-
-    if (data?.constraint?.artifact) {
-      refer('artifacts', data.constraint.artifact, file, 'constraint.artifact');
     }
   }
 
@@ -114,7 +88,7 @@ export async function describeTeam(teamDir) {
     },
     unused,
     dangling,
-    notes: { open: notes.annotations.length, dangling: notes.dangling },
+    notes: { open: threadsOf(notes.annotations).length, dangling: notes.dangling, orphans: notes.orphans },
     problems,
   };
 }
@@ -162,6 +136,10 @@ export function reportStatus(s) {
   if (s.notes.dangling.length) {
     out.push('', '  notes about an entry that is not in the document');
     for (const d of s.notes.dangling) out.push(`    ${address(d.file)}  ${d.id}  →  ${d.about}`);
+  }
+  if (s.notes.orphans.length) {
+    out.push('', '  replies to a note that is not in the document');
+    for (const o of s.notes.orphans) out.push(`    ${address(o.file)}  ${o.id}  ↳  ${o.replyTo}`);
   }
 
   if (s.problems.length) {

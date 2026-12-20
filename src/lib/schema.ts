@@ -50,6 +50,11 @@ export const annotation = z
       .regex(new RegExp(ANCHOR_PATTERN), 'a model id such as `tool:ci-workflows`')
       .optional()
       .describe('The entry this note is about when that is not the node it sits on, as `kind:id`.'),
+    'reply-to': z
+      .string()
+      .regex(/^[a-z0-9]{6}$/, 'the id of another note')
+      .optional()
+      .describe('The id of the note this one answers. A reply sits in the same list as that note and is removed with it.'),
   })
   .strict()
   .describe('An open note a reader left on this node. Not drawn by any figure; removed when it is dealt with.');

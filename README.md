@@ -67,7 +67,9 @@ npm run dev        # serves examples/reference at http://localhost:4321
 | `ai-sdlc show <team-dir> <anchor-or-link> [--in <anchor>] [--json]` | Where a node lives: the file, the line, the YAML, and the activities that use it. Takes an anchor (`activity:write-spec`, `team`) or a link copied from the served page |
 | `ai-sdlc example [--copy <dir>] [--path]` | Serve the worked example that ships with the package, copy it to edit, or print the folder it lives in |
 | `ai-sdlc annotations <team-dir> [--json] [--process <id>] [--since <date>] [--resolve <id>]` | List what readers flagged on the served page, grouped by process, or delete one that has been dealt with. `--process` and `--since` keep a subset |
+| `ai-sdlc annotations <team-dir> --wait [--timeout <s>]` | Block until the page sends its notes with SEND, then print them as JSON and exit. For an agent that runs it in the background; the default timeout is 600 seconds |
 | `ai-sdlc annotate <team-dir> <anchor> "<text>" [--in <anchor>] [--by <name>] [--status question]` | Leave a note without the page. `--in` names the activity or process a shared entry is used in |
+| `ai-sdlc annotate <team-dir> --reply-to <id> "<text>" [--by <name>]` | Answer a note. The reply sits beside that note and is deleted when the note is resolved |
 
 `<team-dir>` is required everywhere — there is no default and no cwd sniffing. The folder name is the team id; each file name under `processes/` is that process id.
 
@@ -77,9 +79,9 @@ A reader who disagrees with the document says so on the page. On a served page p
 
 The composer names the whole chain the click sat inside — `feature → write-spec → spec-interview` — with the nearest step chosen. A tool is drawn under every activity that uses it, so a note about it is usually a note about one of them: click a step to move the anchor up, and the rest is the note's `context`, which `ai-sdlc annotations` prints under the note.
 
-Arming the mode marks every node that already carries a note. Click one and its note opens for editing — the composer floats beside the node, prefilled, and saving rewrites that note in place; `+ NEW NOTE` starts a separate one on the same node.
+Arming the mode marks every node that already carries a note. Click one and its thread opens beside the node: every note on it in the order it was written, each line saying who wrote it and when, with an empty box under the last line. `REPLY` (`ANSWER` on a question from an agent) adds your line to the thread; `edit` on a line of your own puts it in the box to rewrite in place; `+ NEW NOTE` starts a separate note on the same node. A note and its replies count as one, and resolving the note deletes its replies.
 
-The ANNOTATE switch shows how many notes the folder holds, whether or not the mode is on. With the mode on, the bar in the bottom-left corner says where they are, `2 here · 1 in feature`, and NEXT opens them one at a time. After the last note on a page the button becomes GO TO, and it opens the next document that has notes with the mode still on.
+The ANNOTATE switch shows how many notes the folder holds, whether or not the mode is on. With the mode on, the bar in the bottom-left corner says where they are, `2 notes here · 1 in feature`, and NEXT opens them one at a time. After the last note on a page the button becomes GO TO, and it opens the next document that has notes with the mode still on.
 
 Each note lands in the YAML, in an `annotations:` list on the node it is about, so one file holds a node and everything said about it. A note about one activity's use of a shared entry sits on the activity and names the entry in `about:`. No figure draws the list and the export leaves it out. `ai-sdlc annotations <team-dir>` prints what is waiting and `--resolve <id>` deletes one that has been folded into the document — the YAML is the record, so a note whose change is already made is noise.
 
@@ -89,6 +91,8 @@ Draining that inbox is the `skills/sdlc-annotate/` skill's job: it reads the not
 # in Claude Code, after a reading session
 /ai-sdlc:sdlc-annotate ~/teams/acme
 ```
+
+The same skill can stay on the line. Ask it to run live and it waits on `ai-sdlc annotations <team-dir> --wait`; the bar then says `AGENT LISTENING`. Write your notes, press `SEND 3 →`, and the agent takes the notes you wrote, edited or replied to since the last send as one batch, edits the YAML and waits again. The button shows only while there is something new to send. The page reloads on each edit. A node whose thread ends on the agent's word shows `↩` beside its note count. A note the agent cannot settle comes back as a question on the node, and `↩ ANSWER` then SEND continues the exchange. SEND with no agent on the line keeps the batch for the next one that waits.
 
 Annotations exist on `serve` only. The exported file has no server to write to and carries no annotation layer, and `ai-sdlc example` shows notes but does not save them. `check` validates the shape of a note, that its id is used once, and that it sits on a node that takes notes. `status` counts the open notes and lists any whose `about:` names nothing.
 

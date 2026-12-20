@@ -17,9 +17,9 @@ One rule holds the whole run together: **resolve only what you landed.** A note 
 1. **Know which folder you are draining.** It is the argument, or ask. Nothing here sniffs the cwd.
 2. **Read the inbox whole**: `ai-sdlc annotations <dir> --json`. When the coach names a subset, add `--process <id>` for the notes stored in that process, or `--since <date>` for the notes written on or after that date. Each entry carries `process`; it is absent on a note that sits on the team or on a shared entry itself. Triage those as their own group, because a change to a shared entry reaches every process that uses it. Read all of it before editing anything — two notes on the same activity are usually one change, and applying them one at a time writes the second over the first.
 3. **Report the `problems` array.** Those are `annotations:` entries that could not be read as notes. Leave the sentence as it is: a hand-edited entry belongs to whoever edited it, and a silent skip loses it. Repair the shape only when `ai-sdlc check <dir>` fails on the entry and so blocks every other note, and say in the report what you changed.
-4. **Know the entry in the YAML.** `{ id, created, text, about?, by?, status? }`. The JSON key `note` is the YAML key `text`. Each JSON entry also carries `file`, `line` and `host`, the node the entry sits on. `about` names a shared entry when the note is about one use of it. `status: question` marks a note that waits for a person.
+4. **Know the entry in the YAML.** `{ id, created, text, about?, by?, status?, reply-to? }`. The JSON key `note` is the YAML key `text`, and `replyTo` is `reply-to`. Each JSON entry also carries `file`, `line` and `host`, the node the entry sits on. `about` names a shared entry when the note is about one use of it. `status: question` marks a note that waits for a person. `reply-to` holds the id of the note this entry answers: the two are one **thread**, the list prints the reply under its note with `↳`, and every count is a count of threads.
 5. **Keep every `annotations:` list on its node while you edit.** When you rewrite, move or rename a node, carry its list along. Before you delete or replace a node, run `ai-sdlc show <dir> <anchor>` and hand back every note it lists. A node you create starts with no list: a note id is unique in the folder, and `check` fails on a copy. Remove an entry only with `ai-sdlc annotations <dir> --resolve <id>`.
-6. **Count the notes**: the `annotations` row of `ai-sdlc status <dir>`. At the end of the run that count is the first count minus the notes you resolved.
+6. **Count the notes**: the `annotations` row of `ai-sdlc status <dir>`. At the end of the run that count is the first count minus the threads you resolved.
 7. **Read the `sdlc-ontology` skill**, and its `references/ontology-cheatsheet.md`. Every edit you are about to make is schema-shaped, and the cheatsheet is the reference you consult all run.
 
 Done when you can name every open note, its anchor, and the file the anchor lives in.
@@ -102,11 +102,25 @@ Both are allowed. The default order is the chat first, then a note for what the 
 - **In the chat**, during triage, while the coach is there. This is the `decide` round. The answer moves the note to `land` in the same pass.
 - **As a question note** on the node, for a question nobody answered, so it outlives the session: `ai-sdlc annotate <dir> <anchor> "<question>" [--in <anchor>] --by agent --status question`. Write one question per note, and name the note id it is about. The reader's note stays open beside it.
 
-The person answers a question note on the page: open the node in annotate mode and add a note with `+ NEW NOTE`, or rewrite the question's text into the answer.
+The person answers a question note on the page: open the node in annotate mode, write under the thread and press `ANSWER`. The answer is saved as a reply, an entry whose `reply-to` is the question's id. From a terminal the same reply is `ai-sdlc annotate <dir> --reply-to <id> "<text>"`. You can reply to a reader's note the same way, with `--by agent`, when one sentence back settles it.
 
-On the next pass, a note with `by: agent` and `status: question` is yours, not a correction to land. Read the node's other notes and the question's own text for the answer. With an answer: land the change, then resolve the question note, the answer note and the note that raised it. With no answer: leave all of them, and list the question under **Handed back** again.
+On the next pass, a note with `by: agent` and `status: question` is yours, not a correction to land. Its replies are the answer. A person who did not use `ANSWER` may have left the answer in another note on the node or in the question's own text, so read those too. With an answer: land the change, then resolve the question note and the note that raised it. Resolving a note deletes its replies with it, so resolve a thread only when every reply in it is landed. With no answer: leave all of them, and list the question under **Handed back** again.
 
 A handed-back note is not a failure of the run. It is the run doing the one thing an inbox is for: surfacing what needs a person.
+
+## Live: stay on the line
+
+When the coach asks for a **live** run, the page sends the work and you wait for it. The coach writes notes on the served page and presses SEND; the bar there shows `AGENT LISTENING` while your wait runs.
+
+1. Run `ai-sdlc annotations <dir> --wait` as a **background task**, with no short timeout. The exit of that command wakes you. When your harness cannot wake you on a background exit, run it in the foreground with `--timeout <s>` below your shell's own limit.
+2. Read the JSON it printed.
+   - `"type": "send"`: `annotations` holds the batch: every entry of each thread the coach wrote in, edited or replied to since the last SEND. `threads` counts the threads. A thread you only replied to stays out until the coach writes in it again. A question of yours comes back once the coach replies to it: that reply is an answer, so land it as *Two ways to ask* says. When a note asks for no change, reply to it (`--reply-to <id> --by agent`) and leave it open for the coach to read. Run the loop above on the batch. Skip the plan table and the `decide` round: the coach is on the page, not in the chat. A note that needs a decision gets a question note (`--by agent --status question`), because the page puts `↩ ANSWER` on a question. The coach answers and sends again.
+   - `"type": "timeout"`: nothing was sent. Go to step 3.
+3. Start the wait again at once. The page shows the batch as picked up until you do, and `NO AGENT` when no wait runs. A question of yours that nobody answered yet does not change this: keep waiting, and the answer comes in a later batch.
+
+The coach writes to the same files while you work, so read a file again before each edit. Land the edit before you resolve anything: resolving a question deletes the reply that holds the answer. Each landed note still passes `check` and `status` before you resolve it: the page reloads on every YAML edit, and the coach reads the result there. When a landed change makes other prose in the document false, leave that prose and put a question note on the node that holds it. Keep the chat short while live, one line per batch.
+
+Done when the coach says in the chat to stop. Then stop the background wait and give the report below for the whole run.
 
 ## Ending
 
