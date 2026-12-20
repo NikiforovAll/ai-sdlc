@@ -22,8 +22,10 @@ export interface Use {
 // intent for the single-file export, where there is no route to point at and the
 // script answers the click instead. One rule, so the document and the drawer that
 // sits over it cannot answer the same link differently.
-export const useHref = (u: Use, inline = false) =>
-  inline ? '#' : `${docPath(u.slug)}${u.focus ? `#${u.focus}` : ''}`;
+export const docHref = (slug: string, inline = false, focus?: string) =>
+  inline ? '#' : `${docPath(slug)}${focus ? `#${focus}` : ''}`;
+
+export const useHref = (u: Use, inline = false) => docHref(u.slug, inline, u.focus);
 
 // Routes are flat, but the site is not always served from the root of a host —
 // GitHub Pages puts a project site under `/<repo>/`. Every internal link goes

@@ -2,7 +2,7 @@
 import type { OverviewModel } from '../lib/docs';
 import { catalogDescriptions, md } from '../lib/markdown';
 import { LEVEL_LABELS, toolsOfHarness } from '../lib/derive';
-import { docPath, useHref } from '../lib/docs';
+import { docHref, useHref } from '../lib/docs';
 import { SLOTS_SLUG } from '../lib/slots';
 import ReachList from './ReachList.astro';
 import UseList from './UseList.astro';
@@ -28,8 +28,7 @@ const teamProse = team.description ? await md(team.description) : null;
 
 // The only panels not keyed to a catalog entry: an open slot has no id of its own,
 // so the set is read together, once per process that has any.
-// One list rather than two blocks, so the two readings cannot drift into saying
-// different things about the same rows.
+// The team-wide reading is the open-slots page, which the chip in each panel opens.
 const openPanels = procs
   .filter((p) => p.open > 0)
   .map((p) => ({ key: `open:${p.slug}`, name: p.data.name, rows: openByProc.get(p.slug) ?? [] }));
@@ -235,7 +234,7 @@ const openPanels = procs
         <h3 class="tdrawer__name">{o.name}</h3>
         <div class="tdrawer__chips">
           <span class="chip chip--accent">{o.rows.length} OPEN</span>
-          <a class="chip chip--link" href={inline ? '#' : docPath(SLOTS_SLUG)} data-goto={SLOTS_SLUG}>ALL PROCESSES</a>
+          <a class="chip chip--link" href={docHref(SLOTS_SLUG, inline)} data-goto={SLOTS_SLUG}>ALL PROCESSES</a>
         </div>
         <div class="panel-section">
           <h4 class="panel-label">Waiting on</h4>

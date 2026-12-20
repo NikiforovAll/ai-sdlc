@@ -323,7 +323,8 @@ ol {
   color: var(--white);
 }
 
-/* A chip that names another catalog entry is a door to it. The `font` shorthand
+/* A chip that names another catalog entry or document is a door to it; as a
+   link it drops the underline so it reads like the button chips beside it. The `font` shorthand
    is deliberately not used: it would reset the size, weight, and line-height
    `.chip` sets just above, and the button would outgrow the chips beside it. */
 .chip--link {

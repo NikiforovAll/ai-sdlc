@@ -6,7 +6,7 @@ import TeamDrawer from './TeamDrawer.astro';
 import UseList from './UseList.astro';
 import RepoMark from './RepoMark.astro';
 import AnnotateMark from './AnnotateMark.astro';
-import { docPath } from '../lib/docs';
+import { docHref } from '../lib/docs';
 import { groupProcs } from '../lib/groups';
 import type { OverviewModel } from '../lib/docs';
 
@@ -19,7 +19,6 @@ interface Props {
 const { model, hidden = false, inline = false } = Astro.props;
 const { teamId, team, procs, stats, artifactUse, harnessUse, roleUse, roleActs, toolUse, eventUse } = model;
 
-const docHref = (slug: string) => (inline ? '#' : docPath(slug));
 const groups = groupProcs(procs);
 const shelves = [
   { n: team.roles.length, label: 'roles' },
@@ -61,7 +60,7 @@ const shelves = [
                   are inventory, and a door on them would promise a panel that is
                   already the page underneath. */}
               {s.goto && s.n > 0 ? (
-                <a class="num-go" href={docHref(s.goto)} data-goto={s.goto}>
+                <a class="num-go" href={docHref(s.goto, inline)} data-goto={s.goto}>
                   {s.n}<span class="num-go__mark" aria-hidden="true">→</span>
                 </a>
               ) : s.n}
@@ -88,7 +87,7 @@ const shelves = [
           <ul class:list={['procs', { 'procs--grouped': g.name }]}>
             {g.procs.map((p) => (
               <li class="proc" data-detail-key={`process:${p.slug}`}>
-                <a class="proc__link" href={docHref(p.slug)} data-goto={p.slug}>
+                <a class="proc__link" href={docHref(p.slug, inline)} data-goto={p.slug}>
                   <span class="proc__name">{p.data.name}</span>
                   <span class="proc__go" aria-hidden="true">→</span>
                 </a>

@@ -1,7 +1,7 @@
 ---
 import RepoMark from './RepoMark.astro';
 import AnnotateMark from './AnnotateMark.astro';
-import { docPath, useHref } from '../lib/docs';
+import { docHref, useHref } from '../lib/docs';
 import type { OverviewModel } from '../lib/docs';
 import { proseBlocks } from '../lib/markdown';
 import { slotGroups, SLOTS_SLUG } from '../lib/slots';
@@ -34,7 +34,7 @@ const stats = [
     <header class="mast mast--line module">
       <div class="mast__top">
         <span class="tab">OPEN SLOTS</span>
-        <a class="mast__up" href={inline ? '#' : docPath()} data-goto="">↑ {team.name}</a>
+        <a class="mast__up" href={docHref('', inline)} data-goto="">↑ {team.name}</a>
         <h1 class="mast__title">What The Team Would Fill Next</h1>
         <AnnotateMark />
         <RepoMark />

@@ -693,7 +693,7 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
     // Both write the same grammar, so both are read by the same rule.
     const key = node?.dataset.detailKey ?? node?.dataset.detail;
     // A bare key is an activity id; a prefixed one already names its kind.
-    // `__`-prefixed keys are the drawer's own panels (`__process`, `__open`,
+    // `__`-prefixed keys are the drawer's own panels (`__process`,
     // `__team`), not nodes in the model.
     return keyToAnchor(key);
   };

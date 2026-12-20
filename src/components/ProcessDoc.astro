@@ -8,7 +8,7 @@ import PlaybookFigure from './PlaybookFigure.astro';
 import Drawer from './Drawer.astro';
 import RepoMark from './RepoMark.astro';
 import AnnotateMark from './AnnotateMark.astro';
-import { docPath } from '../lib/docs';
+import { docHref } from '../lib/docs';
 import type { ProcessModel } from '../lib/docs';
 
 interface Props {
@@ -20,7 +20,6 @@ interface Props {
 }
 const { model, hidden = false, inline = false } = Astro.props;
 const { slug, team, process, doc, file, siblings } = model;
-const docHref = (s: string) => (inline ? '#' : docPath(s));
 
 const views = [
   { id: 'flow', label: 'FLOW' },
@@ -34,7 +33,7 @@ const views = [
     <header class="mast mast--line module">
       <div class="mast__top">
         <span class="tab">PROCESS</span>
-        <a class="mast__up" href={inline ? '#' : docPath()} data-goto="">↑ {team.name}</a>
+        <a class="mast__up" href={docHref('', inline)} data-goto="">↑ {team.name}</a>
         <h1 class="mast__title">
           <button type="button" class="mast__open" data-open-process aria-expanded="false">
             {process.name}<span class="mast__open-mark" aria-hidden="true">▸</span>
@@ -51,7 +50,7 @@ const views = [
         {siblings.map((s) => (
           <a
             class="mast__proc"
-            href={docHref(s.slug)}
+            href={docHref(s.slug, inline)}
             data-goto={s.slug}
             aria-current={s.slug === slug ? 'page' : undefined}
           >
