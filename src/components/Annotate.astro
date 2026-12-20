@@ -668,11 +668,10 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
 
   // The document the click landed in. On the exported route several documents
   // share a page, so this is read from the click rather than from the page.
-  const docAnchor = (from: Element | null) => {
-    const doc = from?.closest<HTMLElement>('[data-doc]');
-    const name = doc?.dataset.doc;
-    return !name || name === '__team' ? 'team' : `process:${name}`;
-  };
+  // A slot card on the open-slots page carries the anchor of the process it
+  // comes from, so a note written there lands in that process's file.
+  const docAnchor = (from: Element | null) =>
+    from?.closest<HTMLElement>('[data-ann-doc]')?.dataset.annDoc ?? 'team';
 
   // Three ways the page names the same entry, the same three `ProcessDoc`
   // selects on: an activity card by `data-act`, a playbook tool button by

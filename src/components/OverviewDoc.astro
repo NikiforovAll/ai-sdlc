@@ -30,7 +30,7 @@ const shelves = [
 ];
 ---
 
-<section class="doc" data-doc="__team" data-doc-kind="overview" hidden={hidden}>
+<section class="doc" data-doc="__team" data-doc-kind="overview" data-ann-doc="team" hidden={hidden}>
   <main>
     <header class="mast mast--line module">
       <div class="mast__top">
@@ -56,14 +56,14 @@ const shelves = [
       <dl class="mast__stats">
         {stats.map((s) => (
           <div class="mast__stat">
-            <dd class:list={['mast__stat-n', { 'mast__stat-n--open': s.key && s.n > 0 }]}>
+            <dd class:list={['mast__stat-n', { 'mast__stat-n--open': s.goto && s.n > 0 }]}>
               {/* A number the team is meant to act on has somewhere to go. The others
                   are inventory, and a door on them would promise a panel that is
                   already the page underneath. */}
-              {s.key && s.n > 0 ? (
-                <button type="button" class="num-go" data-detail-key={s.key} aria-controls="team-drawer">
-                  {s.n}<span class="num-go__mark" aria-hidden="true">▸</span>
-                </button>
+              {s.goto && s.n > 0 ? (
+                <a class="num-go" href={docHref(s.goto)} data-goto={s.goto}>
+                  {s.n}<span class="num-go__mark" aria-hidden="true">→</span>
+                </a>
               ) : s.n}
             </dd>
             <dt class="mast__stat-label">{s.label}</dt>
@@ -123,7 +123,7 @@ const shelves = [
       ))}
     </section>
 
-    <details class="fold">
+    <details class="fold" data-fold="catalogs">
       <summary class="fold__head">
         <span class="tab">CATALOGS</span>
         <span class="module__title">What Every Process Borrows</span>
@@ -251,6 +251,20 @@ const shelves = [
 
     </div>
     </details>
+    <script is:inline>
+      {
+        const KEY = 'aisdlc:catalogs-open';
+        const fold = document.querySelector('[data-fold="catalogs"]');
+        try {
+          if (localStorage.getItem(KEY) === '1') fold.open = true;
+        } catch {}
+        fold.querySelector('summary').addEventListener('click', () => {
+          try {
+            localStorage.setItem(KEY, fold.open ? '0' : '1');
+          } catch {}
+        });
+      }
+    </script>
   </main>
   <TeamDrawer model={model} inline={inline} />
 </section>

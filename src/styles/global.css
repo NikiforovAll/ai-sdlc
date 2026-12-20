@@ -760,6 +760,20 @@ main {
   letter-spacing: 0.03em;
 }
 
+.mast__up {
+  font-size: var(--label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+  transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
+}
+.mast__up:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .filter__chip {
   border: 1px solid var(--ink);
   padding: 6px 10px 5px;

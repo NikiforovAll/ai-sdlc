@@ -29,7 +29,7 @@ const views = [
 ];
 ---
 
-<section class="doc" data-doc={slug} data-doc-kind="process" hidden={hidden}>
+<section class="doc" data-doc={slug} data-doc-kind="process" data-ann-doc={`process:${slug}`} hidden={hidden}>
   <main data-role="" data-view="flow">
     <header class="mast mast--line module">
       <div class="mast__top">
@@ -552,19 +552,6 @@ const views = [
   main[data-view='grid'] [data-viewpanel]:not([data-viewpanel='grid']),
   main[data-view='playbook'] [data-viewpanel]:not([data-viewpanel='playbook']) {
     display: none;
-  }
-  .mast__up {
-    font-size: var(--label);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    text-decoration: none;
-    border-bottom: 1px solid var(--line);
-    transition: border-color 0.12s var(--ease-out), color 0.12s var(--ease-out);
-  }
-  .mast__up:hover {
-    color: var(--accent);
-    border-color: var(--accent);
   }
   .mast__switch {
     display: flex;

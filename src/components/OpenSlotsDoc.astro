@@ -1,0 +1,212 @@
+---
+import RepoMark from './RepoMark.astro';
+import AnnotateMark from './AnnotateMark.astro';
+import { docPath, useHref } from '../lib/docs';
+import type { OverviewModel } from '../lib/docs';
+import { proseBlocks } from '../lib/markdown';
+import { slotGroups, SLOTS_SLUG } from '../lib/slots';
+import type { SlotAxis } from '../lib/slots';
+
+interface Props {
+  model: OverviewModel;
+  hidden?: boolean;
+  /** Set by the export, where every document shares one file and there are no routes. */
+  inline?: boolean;
+}
+const { model, hidden = false, inline = false } = Astro.props;
+const { team, slots } = model;
+
+const prose = await proseBlocks(slots.map((s) => s.need));
+const axes: { id: SlotAxis; label: string }[] = [
+  { id: 'process', label: 'PROCESS' },
+  { id: 'role', label: 'ROLE' },
+];
+const stats = [
+  { n: slots.length, label: 'Open slots' },
+  { n: new Set(slots.map((s) => s.slug)).size, label: 'Processes' },
+  { n: new Set(slots.flatMap((s) => s.roles)).size, label: 'Roles' },
+  { n: slots.filter((s) => s.constraint).length, label: 'On the constraint' },
+];
+---
+
+<section class="doc" data-doc={SLOTS_SLUG} data-doc-kind="slots" data-ann-doc="team" hidden={hidden}>
+  <main>
+    <header class="mast mast--line module">
+      <div class="mast__top">
+        <span class="tab">OPEN SLOTS</span>
+        <a class="mast__up" href={inline ? '#' : docPath()} data-goto="">↑ {team.name}</a>
+        <h1 class="mast__title">What The Team Would Fill Next</h1>
+        <AnnotateMark />
+        <RepoMark />
+      </div>
+      <dl class="mast__stats">
+        {stats.map((s) => (
+          <div class="mast__stat">
+            <dd class="mast__stat-n">{s.n}</dd>
+            <dt class="mast__stat-label">{s.label}</dt>
+          </div>
+        ))}
+      </dl>
+    </header>
+
+    {slots.length === 0 ? (
+      <p class="slots__none module">Nothing is declared open. Every activity is either filled or done by hand on purpose.</p>
+    ) : (
+      <section class="module" aria-label="Open slots">
+        <div class="module__head slots__bar" role="group" aria-label="Group by">
+          <span class="tab">GROUP BY</span>
+          {axes.map((a, i) => (
+            <button type="button" class="filter__chip" data-axis-btn={a.id} aria-pressed={String(i === 0)}>{a.label}</button>
+          ))}
+          <span class="module__meta">The slot on the ① constraint leads its group</span>
+        </div>
+        {axes.map((a, i) => (
+          <div data-axis={a.id} hidden={i > 0}>
+            {slotGroups(slots, a.id).map((g) => (
+              <>
+                <h2 class="slots__group">{g.name}<span class="slots__count">{g.slots.length}</span></h2>
+                <ul class="slots">
+                  {g.slots.map((s) => (
+                    <li
+                      class:list={['slot', { 'slot--constraint': s.constraint }]}
+                      data-detail-key={`activity:${s.actId}`}
+                      data-ann-doc={`process:${s.slug}`}
+                    >
+                      <p class="slot__line">
+                        {s.constraint && <span class="slot__glyph" title="Touches the process constraint">①</span>}
+                        <a
+                          class="row__go slot__act"
+                          href={useHref({ slug: s.slug, label: s.activity, focus: `act-${s.actId}` }, inline)}
+                          data-goto={s.slug}
+                          data-focus={`act-${s.actId}`}
+                        >
+                          {s.activity}
+                        </a>
+                      </p>
+                      <p class="slot__meta">
+                        <span class="slot__roles">{s.roles.join(', ')}</span>
+                        {a.id === 'role' && <span>{s.process}</span>}
+                        {s.stage && <span>{s.stage}</span>}
+                      </p>
+                      <div class="slot__need prose-md" set:html={prose.get(s.need)} />
+                      {(s.consumes.length > 0 || s.produces.length > 0) && (
+                        <p class="slot__flow">
+                          {s.consumes.join(' + ') || '—'} <span aria-hidden="true">→</span> {s.produces.join(' + ') || '—'}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ))}
+          </div>
+        ))}
+      </section>
+    )}
+  </main>
+</section>
+
+<script>
+  for (const doc of document.querySelectorAll<HTMLElement>('[data-doc-kind="slots"]')) {
+    const btns = doc.querySelectorAll<HTMLButtonElement>('[data-axis-btn]');
+    for (const b of btns) {
+      b.addEventListener('click', () => {
+        for (const x of btns) x.setAttribute('aria-pressed', String(x === b));
+        for (const list of doc.querySelectorAll<HTMLElement>('[data-axis]')) list.hidden = list.dataset.axis !== b.dataset.axisBtn;
+      });
+    }
+  }
+</script>
+
+<style>
+  .slots__bar {
+    gap: 6px;
+  }
+  .slots__none {
+    padding: 14px 16px;
+    font-size: var(--body);
+    color: var(--sub);
+  }
+  .slots__group {
+    display: flex;
+    align-items: baseline;
+    padding: 5px 8px 4px;
+    background: var(--washi);
+    border-top: 1px solid var(--line);
+    font-size: var(--micro);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .slots__count {
+    margin-left: auto;
+    font-weight: 400;
+    color: var(--sub);
+  }
+  .slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 10px;
+    padding: 10px 8px 12px;
+    list-style: none;
+  }
+  .slot {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    padding: 10px 12px 12px;
+    border: 1px dashed var(--sub);
+  }
+  .slot[data-ann-notes]::after {
+    grid-row: 1;
+    grid-column: 1;
+    justify-self: end;
+    align-self: center;
+  }
+  .slot--constraint {
+    border-color: var(--accent);
+  }
+  .slot__line {
+    grid-row: 1;
+    grid-column: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: var(--prose);
+    line-height: 18px;
+  }
+  .slot__glyph {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .slot__act {
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .slot__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    font-size: var(--micro);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--sub);
+  }
+  .slot__roles {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .slot__need {
+    font-size: var(--body);
+    line-height: 17px;
+    max-width: 64ch;
+  }
+  .slot__flow {
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+    font-size: var(--micro);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--sub);
+  }
+</style>

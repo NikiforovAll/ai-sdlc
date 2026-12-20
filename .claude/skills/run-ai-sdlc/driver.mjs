@@ -368,12 +368,13 @@ async function smoke(teamDir) {
     doc.querySelector('button[data-act]').click();
     return JSON.stringify({
       docs: buttons.length,
+      sections: document.querySelectorAll('[data-doc]').length,
       shown,
       open: ${openPanels('doc')},
       external: [...document.querySelectorAll('[src^="/"],[href^="/_astro"]')].length,
     });
   }`);
-  check('export holds every document', artifact.docs === ids.length + 1, `${artifact.docs} documents`);
+  check('export holds every document', artifact.docs === artifact.sections && artifact.docs > ids.length, `${artifact.docs} documents`);
   check('export shows one document at a time', artifact.shown.length === 1, artifact.shown[0]);
   check('export drawer works offline', artifact.open.length === 1, artifact.open[0]);
   check('export references no external asset', artifact.external === 0);

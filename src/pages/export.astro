@@ -6,7 +6,9 @@ import Layout from '../layouts/Layout.astro';
 import OverviewDoc from '../components/OverviewDoc.astro';
 import ProcessDoc from '../components/ProcessDoc.astro';
 import RoleDimStyle from '../components/RoleDimStyle.astro';
+import OpenSlotsDoc from '../components/OpenSlotsDoc.astro';
 import { overviewModel, processModels } from '../lib/docs';
+import { SLOTS_SLUG } from '../lib/slots';
 
 const [overview, processes] = await Promise.all([overviewModel(), processModels()]);
 ---
@@ -17,14 +19,16 @@ const [overview, processes] = await Promise.all([overviewModel(), processModels(
   <nav class="switch module" aria-label="Document">
     <span class="tab">DOCUMENT</span>
     <button class="switch__doc" data-goto="" aria-pressed="true">{overview.team.name}</button>
+    <button class="switch__doc" data-goto={SLOTS_SLUG} aria-pressed="false">Open slots</button>
     {processes.map((p) => (
       <button class="switch__doc" data-goto={p.slug} aria-pressed="false">{p.process.name}</button>
     ))}
-    <span class="switch__note">one file · {processes.length + 1} documents · exported from ai-sdlc</span>
+    <span class="switch__note">one file · {processes.length + 2} documents · exported from ai-sdlc</span>
   </nav>
 
   <OverviewDoc model={overview} inline />
   {processes.map((p) => <ProcessDoc model={p} hidden inline />)}
+  <OpenSlotsDoc model={overview} hidden inline />
 </Layout>
 
 <script>

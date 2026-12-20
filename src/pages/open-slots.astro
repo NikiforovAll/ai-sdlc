@@ -1,0 +1,11 @@
+---
+import Layout from '../layouts/Layout.astro';
+import OpenSlotsDoc from '../components/OpenSlotsDoc.astro';
+import { overviewModel } from '../lib/docs';
+
+const model = await overviewModel();
+---
+
+<Layout title={`Open slots — ${model.team.name}`} description={model.team.note}>
+  <OpenSlotsDoc model={model} />
+</Layout>

@@ -5,6 +5,8 @@ import { getCollection } from 'astro:content';
 import { toolOf, view } from './derive';
 import type { AnyActivity, ProcessDoc as ProcessData, Team, TeamDoc } from './derive';
 import type { Fill } from './schema';
+import { PAGES, SLOTS_SLUG } from './slots';
+import type { Slot } from './slots';
 
 // A use is where a catalog entry is actually reached for: which process, and the
 // entity inside it that answers "where?". `focus` is a drawer key the process
@@ -82,10 +84,10 @@ export interface OverviewModel {
   teamId: string;
   team: TeamDoc;
   procs: ProcStat[];
-  /** `key` is the drawer panel the figure opens. A stat that has one is a number
+  /** `goto` is the page the figure opens. A stat that has one is a number
       the team is meant to act on, which is also why it is the one drawn in the
       signal colour — two fields for that would let the door and the colour disagree. */
-  stats: { n: number; label: string; key?: string }[];
+  stats: { n: number; label: string; goto?: string }[];
   artifactUse: Map<string, Use[]>;
   harnessUse: Map<string, Use[]>;
   roleUse: Map<string, Use[]>;
@@ -100,6 +102,7 @@ export interface OverviewModel {
       rows keyed the way every other panel receives them. */
   openReach: Reach[];
   openByProc: Map<string, Reach[]>;
+  slots: Slot[];
 }
 
 export interface ProcessModel {
@@ -134,6 +137,8 @@ async function loadTeam() {
 async function loadProcesses() {
   const all = await getCollection('processes');
   if (all.length === 0) throw new Error('No processes found. The team folder needs processes/*.yaml.');
+  const taken = all.find((p) => PAGES.includes(p.id));
+  if (taken) throw new Error(`processes/${taken.id}.yaml: the name is taken by a page of the site. Rename the file.`);
   return [...all].sort((a, b) => a.id.localeCompare(b.id));
 }
 
@@ -179,6 +184,7 @@ export async function overviewModel(): Promise<OverviewModel> {
   const roleReach = new Map<string, Reach[]>();
   const openReach: Reach[] = [];
   const openByProc = new Map<string, Reach[]>();
+  const slots: Slot[] = [];
   // Unlike `pushUse`, every row is kept: two activities reaching for the same
   // tool is the answer, not a duplicate.
   const pushReach = (m: Map<string, Reach[]>, key: string, r: Reach) => {
@@ -187,6 +193,7 @@ export async function overviewModel(): Promise<OverviewModel> {
     else m.set(key, [r]);
   };
   const roleNames = new Map(team.roles.map((r) => [r.id, r.name]));
+  const artNames = new Map(team.artifacts.map((a) => [a.id, a.name]));
 
   for (const p of procs) {
     const flat = flats.get(p.slug)!;
@@ -241,6 +248,14 @@ export async function overviewModel(): Promise<OverviewModel> {
         const row: Reach = { ...at, kind: 'open', need: a.open.need };
         openReach.push(row);
         pushReach(openByProc, p.slug, row);
+        const consumes = a.consumes ?? [];
+        slots.push({
+          ...row,
+          need: a.open.need,
+          consumes: consumes.map((id) => artNames.get(id) ?? id),
+          produces: a.produces.map((id) => artNames.get(id) ?? id),
+          constraint: [...consumes, ...a.produces].includes(p.data.constraint?.artifact ?? ''),
+        });
       }
       // A fill with no tool has no catalog entry to be listed under, so it
       // reaches nothing here. The activity still states its level; the shelf is
@@ -277,6 +292,7 @@ export async function overviewModel(): Promise<OverviewModel> {
     roleReach,
     openReach,
     openByProc,
+    slots,
     stats: [
       { n: procs.length, label: 'Processes' },
       { n: team.roles.length, label: 'Roles' },
@@ -285,7 +301,7 @@ export async function overviewModel(): Promise<OverviewModel> {
       { n: team.harnesses.length, label: 'Harnesses' },
       { n: team.tools.length, label: 'Tools' },
       { n: team.events.length, label: 'Events' },
-      { n: totalOpen, label: 'Open slots', key: '__open' },
+      { n: totalOpen, label: 'Open slots', goto: SLOTS_SLUG },
     ],
   };
 }
