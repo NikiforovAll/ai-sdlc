@@ -42,6 +42,7 @@ export async function describeTeam(teamDir) {
   let filled = 0;
   let open = 0;
   let unclaimed = 0;
+  let groups = 0;
   let stages = 0;
 
   for (const { file, data } of docs) {
@@ -58,8 +59,11 @@ export async function describeTeam(teamDir) {
       // Declared, not inferred, and counted rather than subtracted: the third
       // state is work the team does itself, and a state nobody counts is a state
       // the next one silently lands in.
+      // A step that only holds sub-steps has its state in its children; counting
+      // it as unclaimed would report one unit of work twice.
       if (a.open) open += 1;
-      if (!a.tooling && !a.open) unclaimed += 1;
+      else if (!a.tooling && list(a.activities).length) groups += 1;
+      else if (!a.tooling) unclaimed += 1;
 
       // A sub-activity inherits its parent's stage, so only the top level names one.
       if (typeof a.stage === 'string' && !path.includes('.activities.') && !stageIds.has(a.stage)) {
@@ -84,6 +88,7 @@ export async function describeTeam(teamDir) {
       filled,
       open,
       unclaimed,
+      groups,
       ...Object.fromEntries(KINDS.map((k) => [k, catalog[k].size])),
     },
     unused,
@@ -116,7 +121,14 @@ export function reportStatus(s) {
     row(
       'activities',
       c.activities,
-      `${c.filled} filled · ${plural(c.open, 'open slot')} · ${c.unclaimed} unclaimed`
+      [
+        `${c.filled} filled`,
+        plural(c.open, 'open slot'),
+        `${c.unclaimed} unclaimed`,
+        c.groups ? plural(c.groups, 'group') : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     )
   );
 

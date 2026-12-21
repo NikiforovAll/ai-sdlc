@@ -95,6 +95,7 @@ The tool is optional and the level is not, because the level is the load-bearing
 **Invariants & non-meanings.**
 - The fill states no harness — it can't, and that's the point: the tool implies it, so a contradictory pairing is unstatable. A fill with no tool therefore has no harness either, and drops out of PLAYBOOK, which shelves by harness.
 - A fill with no tool is still filled, not open and not unclaimed. `status` counts it under **filled**; the figure draws a solid track and the level caption; the drawer draws the ladder with no tool line above it.
+- A step with sub-activities and neither `tooling:` nor `open:` is a **group**, not unclaimed: its state lives in its children. `status` counts it under **groups**, so filled, open, unclaimed and groups add up to the activity total.
 - Three proses, three homes: the tool's `note` says what the tool *is* (identity, once), the activity's `why` says why the *work* exists, the fill's `usage` says how the tool is applied *here* and what problem that solves. If a sentence would be true for every use of the tool, it belongs on the tool, not in a fill.
 - One fill per activity — it names the *primary* way the work is done. A second tool is either a recommendation (Layer 4) or, if it's doing distinct work, two sub-activities wanting to exist (Layer 5).
 - A fill is a claim about *practice*, not licensing: "this activity is done this way", not "this tool is available".
