@@ -379,6 +379,21 @@ const idleCells = steps.flatMap((s) =>
                 ▸ {kids} INSIDE
               </button>
             )}
+            {/* The inset covers the cards below its own, by choice: a band under the
+                canvas was tried and read worse, since it sat away from its card. */}
+            {kids > 0 && (
+              <div
+                class="fig__inset"
+                data-subflow-panel={p.activity.id}
+                data-roles={p.activity.roles.join(' ')}
+                hidden
+              >
+                <div class="fig__inset-head">
+                  <span class="fig__inset-title">SUB-PROCESS — {p.activity.name}</span>
+                </div>
+                <SubFlow team={team} activities={p.activity.activities!} />
+              </div>
+            )}
           </div>
         );
       })}
@@ -399,26 +414,6 @@ const idleCells = steps.flatMap((s) =>
       ))}
     </div>
   </div>
-
-  {/* A sub-process opens here, under the canvas, and not beside its card: the
-      canvas places every lane, card and edge at build time, so a panel inside it
-      would have to cover the cards below it. */}
-  {d.placed
-    .filter((p) => (p.activity.activities?.length ?? 0) > 0)
-    .map((p) => (
-      <div
-        class="fig__inset"
-        data-subflow-panel={p.activity.id}
-        data-roles={p.activity.roles.join(' ')}
-        hidden
-      >
-        <div class="fig__inset-head">
-          <span class="fig__inset-title">SUB-PROCESS — {p.activity.name}</span>
-          <span class="fig__inset-meta">same lanes, inside {team.stages.find((s) => s.id === p.activity.stage)?.name}</span>
-        </div>
-        <SubFlow team={team} activities={p.activity.activities!} />
-      </div>
-    ))}
 
   {team.constraint && (
     <p class="fig__note note-panel" tabindex="0" data-roles={team.roles.map((r) => r.id).join(' ')}>
@@ -654,16 +649,22 @@ const idleCells = steps.flatMap((s) =>
   .fig__expand[aria-expanded='true'] {
     color: var(--ink);
   }
-  .fig__node:has(.fig__expand[aria-expanded='true']) .fig__act {
-    border-bottom-width: 3px;
-  }
   .fig__inset {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    margin-top: 2px;
+    z-index: 6;
     background: var(--white);
-    border-top: 1px solid var(--ink);
+    border: 1px solid var(--ink);
+    /* white halo separates the overlay from occluded lane content beneath it */
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.94);
     padding: 8px 10px 6px;
+    min-width: 420px;
+    max-width: 720px;
     /* The inset holds one grid whose columns cannot shrink below their minimum, so
-       a sub-process wider than the module would otherwise draw its last steps
-       outside it. Scroll instead of spill. */
+       a sub-process wide enough to pass the cap would otherwise draw its last steps
+       outside the panel, over the lanes behind it. Scroll instead of spill. */
     overflow-x: auto;
     transition: opacity 0.28s var(--ease-out);
   }
@@ -680,12 +681,6 @@ const idleCells = steps.flatMap((s) =>
     font-weight: 700;
     letter-spacing: 0.1em;
     color: var(--accent);
-  }
-  .fig__inset-meta {
-    margin-left: auto;
-    font-size: var(--micro);
-    color: var(--sub);
-    letter-spacing: 0.04em;
   }
   .fig__artifact,
   .fig__lane,

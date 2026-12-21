@@ -302,7 +302,9 @@ const views = [
     // what a click wants — the reader chose where to look. `center` parks it
     // mid-way in the width the drawer leaves, which is what an arrival from a
     // catalog link wants, since the reader has not seen the figure yet.
-    const bringIntoView = (btn: HTMLElement, mode: 'nudge' | 'center') =>
+    // `frame` is the box that has to clear the drawer, when that is more than the
+    // node; it never moves so far that its own left edge leaves the track.
+    const bringIntoView = (btn: HTMLElement, mode: 'nudge' | 'center', frame = btn) =>
       afterLayout(() => {
         // Vertical first: `scrollIntoView` also moves the horizontal axis to
         // "nearest", which parks the node just inside the track's right edge —
@@ -311,12 +313,13 @@ const views = [
         const track = btn.closest<HTMLElement>(TRACK);
         if (!track) return;
         const trackBox = track.getBoundingClientRect();
-        const box = btn.getBoundingClientRect();
+        const box = frame.getBoundingClientRect();
         const limit = visibleRight();
+        const left = box.left - trackBox.left - 12;
         const delta =
           mode === 'center'
             ? box.left - trackBox.left - (Math.min(trackBox.right, limit) - trackBox.left - box.width) / 2
-            : Math.max(0, box.right + 12 - limit);
+            : Math.min(Math.max(0, box.right + 12 - limit), left);
         // Client rects and `scrollLeft` do not share a unit while the
         // wide-display `zoom` is in force, so the factor is measured — from the
         // rect already taken above, rather than a second read of the same box.
@@ -334,7 +337,11 @@ const views = [
         // and the playbook each hold one.
         select(acts.filter((a) => a.dataset.act === id));
         openDrawer(id);
-        bringIntoView(btn, 'nudge');
+        // A node inside a sub-process is read with its siblings, so the outermost
+        // panel around it is what has to clear the drawer.
+        let frame: HTMLElement = btn;
+        for (let el = btn.closest<HTMLElement>('[data-subflow-panel]'); el; el = el.parentElement?.closest<HTMLElement>('[data-subflow-panel]') ?? null) frame = el;
+        bringIntoView(btn, 'nudge', frame);
       });
     }
     for (const btn of tools) {
@@ -502,16 +509,14 @@ const views = [
     for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-expand]')) {
       btn.addEventListener('click', (e) => {
         const id = btn.dataset.expand!;
-        const panel = btn.parentElement?.querySelector<HTMLElement>(`[data-subflow-panel="${CSS.escape(id)}"]`)
-          ?? root.querySelector<HTMLElement>(`[data-subflow-panel="${CSS.escape(id)}"]`);
+        const panel = btn.parentElement?.querySelector<HTMLElement>(`[data-subflow-panel="${CSS.escape(id)}"]`);
         if (!panel) return;
         const open = panel.hidden;
         panel.hidden = !open;
         btn.setAttribute('aria-expanded', String(open));
         btn.textContent = btn.textContent!.replace(open ? '▸' : '▾', open ? '▾' : '▸');
-        // The flow's panel opens under the canvas, which can be below the fold. A
-        // scripted click is on its way to a node inside and scrolls to that instead.
-        if (open && e.isTrusted) panel.scrollIntoView({ block: 'nearest' });
+        // A scripted click is on its way to a node inside, which brings itself into view.
+        if (open && e.isTrusted) bringIntoView(btn, 'nudge', panel);
       });
     }
   };
