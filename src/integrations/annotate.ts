@@ -12,7 +12,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 // here goes through Vite's module runner, which is already closed by the time a
 // request arrives — the write hangs with an unhandled rejection.
 import { ANNOTATIONS_ROUTE, chainText, isAnchor, MAX_NOTE, threadsOf, toContext } from '../lib/anchor';
-import { readAnnotations, updateAnnotation, writeAnnotation } from '../lib/annotations';
+import { readAnnotations, resolveAnnotation, updateAnnotation, writeAnnotation } from '../lib/annotations';
 import { readLive, readUnsent, sendBatch } from '../lib/live';
 import { teamDirFromEnv } from '../lib/load';
 
@@ -49,7 +49,7 @@ export default function annotate(): AstroIntegration {
 
           const teamDir = teamDirFromEnv();
           try {
-            if (req.method === 'POST' && process.env.AISDLC_NOTES === 'read-only') {
+            if (req.method !== 'GET' && process.env.AISDLC_NOTES === 'read-only') {
               return send(res, 403, { error: 'the example is read-only — copy it with `ai-sdlc example --copy <dir>` and serve the copy' });
             }
             if (live && req.method === 'GET') return send(res, 200, await readLive(teamDir));
@@ -96,6 +96,14 @@ export default function annotate(): AstroIntegration {
               });
               logger.info(`annotation ${written.id} → ${chainText([...(written.context ?? []), written.anchor])}`);
               return send(res, 201, written);
+            }
+            if (req.method === 'DELETE') {
+              const { id } = await readBody(req);
+              if (typeof id !== 'string' || !id) return send(res, 400, { error: 'no annotation id' });
+              const gone = await resolveAnnotation(teamDir, id);
+              if (!gone) return send(res, 404, { error: `no annotation "${id}"` });
+              logger.info(`annotation ${id} deleted (${gone})`);
+              return send(res, 200, { deleted: gone });
             }
           } catch (err) {
             return send(res, 400, { error: (err as Error).message });

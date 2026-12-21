@@ -339,7 +339,7 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
 
   /* Notes already on this node, so the reader does not say a second time what
      the folder already holds. Each thread reads top to bottom in the order it
-     was written, and the box under it is the next line. Resolving is a CLI verb (D-ANN-12). */
+     was written, and the box under it is the next line. Deleting a line from here resolves it the way the CLI does. */
   .ann__prior {
     --ann-line-pad: 6px;
     max-height: 240px;
@@ -1075,6 +1075,21 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
     return button;
   };
 
+  // The first press only asks, inline rather than with a dialog, and names how
+  // many lines go: deleting a note deletes every reply under it.
+  const remove = (a: Annotation, count: number) => {
+    let sure = false;
+    const button = act('delete', () => {
+      if (!sure) {
+        sure = true;
+        button.textContent = count > 1 ? `delete ${count}?` : 'sure?';
+        return;
+      }
+      void write('DELETE', { id: a.id }, button);
+    });
+    return button;
+  };
+
   // Fill the box for one of three jobs: rewrite a line, continue a thread, or
   // start a note. The caller names the thread and the line; this draws the rest.
   function compose(thread: typeof open, line: Annotation | null) {
@@ -1128,6 +1143,7 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
             if (thread !== open && i === lines.length - 1) acts.append(act('reply', () => compose(thread, null)));
             if (a === editing) acts.append(act('cancel', () => compose(thread, null)));
             else if (!a.by) acts.append(act('edit', () => compose(thread, a)));
+            if (a !== editing) acts.append(remove(a, i === 0 ? lines.length : 1));
           }
           who.append(name, acts);
           const said = document.createElement('p');
@@ -1334,21 +1350,25 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
       status.textContent = 'write the note first';
       return;
     }
-    save.disabled = true;
     status.textContent = 'saving…';
+    // Everything above the chosen link, nearest last, bounded by the same
+    // normaliser the endpoint and the store apply.
+    await write('POST', {
+      anchor,
+      context: toContext(chain.slice(0, pick).map((l) => l.anchor)),
+      note,
+      id: editing?.id,
+      replyTo: editing ? undefined : open?.root.id,
+    }, save);
+  });
+
+  async function write(method: 'POST' | 'DELETE', body: object, button: HTMLButtonElement) {
+    button.disabled = true;
     try {
       const res = await fetch(ENDPOINT, {
-        method: 'POST',
+        method,
         headers: { 'content-type': 'application/json' },
-        // Everything above the chosen link, nearest last, bounded by the same
-        // normaliser the endpoint and the store apply.
-        body: JSON.stringify({
-          anchor,
-          context: toContext(chain.slice(0, pick).map((l) => l.anchor)),
-          note,
-          id: editing?.id,
-          replyTo: editing ? undefined : open?.root.id,
-        }),
+        body: JSON.stringify(body),
       });
       if (!res.ok) throw new Error(((await res.json()) as { error?: string }).error ?? `HTTP ${res.status}`);
       // The mode stays on: a reader in a session leaves several notes, and the
@@ -1357,7 +1377,7 @@ const keptJson = kept && JSON.stringify(kept).replace(/</g, '\\u003c');
       await load();
     } catch (err) {
       status.textContent = (err as Error).message;
-      save.disabled = false;
+      button.disabled = false;
     }
-  });
+  }
 </script>

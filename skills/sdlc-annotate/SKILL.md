@@ -118,7 +118,7 @@ When the coach asks for a **live** run, the page sends the work and you wait for
    - `"type": "timeout"`: nothing was sent. Go to step 3.
 3. Start the wait again at once. The page shows the batch as picked up until you do, and `NO AGENT` when no wait runs. A question of yours that nobody answered yet does not change this: keep waiting, and the answer comes in a later batch.
 
-The coach writes to the same files while you work, so read a file again before each edit. Land the edit before you resolve anything: resolving a question deletes the reply that holds the answer. Each landed note still passes `check` and `status` before you resolve it: the page reloads on every YAML edit, and the coach reads the result there. When a landed change makes other prose in the document false, leave that prose and put a question note on the node that holds it. Keep the chat short while live, one line per batch.
+The coach writes to the same files while you work, so read a file again before each edit. The coach can also delete a note from the page: a note that is gone before you land it was withdrawn, so skip it and do not report it as a failure. Land the edit before you resolve anything: resolving a question deletes the reply that holds the answer. Each landed note still passes `check` and `status` before you resolve it: the page reloads on every YAML edit, and the coach reads the result there. When a landed change makes other prose in the document false, leave that prose and put a question note on the node that holds it. Keep the chat short while live, one line per batch.
 
 Done when the coach says in the chat to stop. Then stop the background wait and give the report below for the whole run.
 
